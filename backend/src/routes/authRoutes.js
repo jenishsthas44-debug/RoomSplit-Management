@@ -5,13 +5,13 @@ import {
   logout,
   register,
 } from "../controllers/authController.js";
-import { requireAuth } from "../middleware/authMiddleware.js";
+import { protect } from "../middleware/authMiddleware.js";
 
 const router = Router();
 
 router.post("/register", register);
 router.post("/login", login);
 router.post("/logout", logout);
-router.get("/me", requireAuth, getMe);
+router.get("/me", protect, getMe);
 
 export default router;

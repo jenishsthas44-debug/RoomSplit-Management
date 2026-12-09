@@ -75,12 +75,13 @@ export async function getRoomDetails(req, res) {
     throw new AppError("Invalid room id", 400);
   }
 
-  const room = await findRoomById(roomId);
+  const room = req.room ?? (await findRoomById(roomId));
   if (!room) {
     throw new AppError("Room not found", 404);
   }
 
-  const membership = await findMembership(roomId, req.user.id);
+  const membership =
+    req.membership ?? (await findMembership(roomId, req.user.id));
   if (!membership) {
     throw new AppError("You do not have access to this room", 403);
   }

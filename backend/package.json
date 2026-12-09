@@ -1,7 +1,7 @@
 {
   "name": "roomsplit-backend",
-  "version": "1.0.0",
-  "description": "RoomSplit roommate expense management backend (Sprint 1)",
+  "version": "1.1.0",
+  "description": "RoomSplit roommate expense management backend (Sprint 2)",
   "license": "ISC",
   "author": "Jenish Shrestha",
   "type": "module",
@@ -9,7 +9,7 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "test": "node --test src/tests/sprint1.test.js",
+    "test": "node --test src/tests/*.test.js",
     "db:users": "node src/scripts/showUsers.js",
     "db:rooms": "node src/scripts/showRooms.js",
     "db:reset": "node src/scripts/resetDb.js"

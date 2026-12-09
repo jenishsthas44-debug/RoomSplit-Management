@@ -1,5 +1,6 @@
 import express from "express";
 import cookieParser from "cookie-parser";
+import { corsMiddleware } from "./middleware/corsMiddleware.js";
 import { logger } from "./middleware/logger.js";
 import { notFound } from "./middleware/notFound.js";
 import { errorHandler } from "./middleware/errorHandler.js";
@@ -8,6 +9,7 @@ import roomRoutes from "./routes/roomRoutes.js";
 
 const app = express();
 
+app.use(corsMiddleware);
 app.use(express.json());
 app.use(cookieParser());
 app.use(logger);
@@ -26,8 +28,8 @@ app.get("/api/health", (req, res) => {
 app.get("/api/about", (req, res) => {
   res.json({
     project: "RoomSplit",
-    sprint: "Sprint 1",
-    version: "1.0.0",
+    sprint: "Sprint 2",
+    version: "1.1.0",
   });
 });
 

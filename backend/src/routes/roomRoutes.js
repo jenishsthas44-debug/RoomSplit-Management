@@ -5,15 +5,15 @@ import {
   getRoomDetails,
   joinRoom,
 } from "../controllers/roomController.js";
-import { requireAuth } from "../middleware/authMiddleware.js";
+import { protect, requireRoomMember } from "../middleware/authMiddleware.js";
 
 const router = Router();
 
-router.use(requireAuth);
+router.use(protect);
 
 router.post("/", createRoom);
 router.post("/join", joinRoom);
 router.get("/my", getMyRooms);
-router.get("/:id", getRoomDetails);
+router.get("/:id", requireRoomMember, getRoomDetails);
 
 export default router;
