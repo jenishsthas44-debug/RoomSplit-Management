@@ -6,18 +6,20 @@ import Input from "../components/ui/Input";
 import PasswordInput from "../components/ui/PasswordInput";
 import Button from "../components/ui/Button";
 import { validateLogin } from "../utils/validators";
+import { apiRequest } from "../utils/api";
 
 export default function Login() {
   const [form, setForm] = useState({ email: "", password: "" });
   const [errors, setErrors] = useState({});
   const [statusMessage, setStatusMessage] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
 
   function handleChange(e) {
     setForm({ ...form, [e.target.name]: e.target.value });
     setStatusMessage(null);
   }
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
     const nextErrors = validateLogin(form);
     setErrors(nextErrors);
@@ -28,10 +30,28 @@ export default function Login() {
       });
       return;
     }
-    setStatusMessage({
-      type: "success",
-      text: `Ready to sign in as ${form.email.trim().toLowerCase()}.`,
-    });
+
+    setSubmitting(true);
+    try {
+      const data = await apiRequest("/api/auth/login", {
+        method: "POST",
+        body: JSON.stringify({
+          email: form.email.trim().toLowerCase(),
+          password: form.password,
+        }),
+      });
+      setStatusMessage({
+        type: "success",
+        text: `Welcome back, ${data.user.full_name}! Logged in successfully.`,
+      });
+    } catch (err) {
+      setStatusMessage({
+        type: "error",
+        text: err.message,
+      });
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -70,8 +90,8 @@ export default function Login() {
           onChange={handleChange}
           error={errors.password}
         />
-        <Button type="submit" className="mt-1 w-full">
-          Log in
+        <Button type="submit" disabled={submitting} className="mt-1 w-full">
+          {submitting ? "Logging in..." : "Log in"}
         </Button>
       </form>
     </AuthCard>

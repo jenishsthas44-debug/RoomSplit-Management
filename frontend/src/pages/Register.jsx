@@ -1,13 +1,15 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import AuthCard from "../components/auth/AuthCard";
 import Alert from "../components/ui/Alert";
 import Input from "../components/ui/Input";
 import PasswordInput from "../components/ui/PasswordInput";
 import Button from "../components/ui/Button";
 import { validateRegister } from "../utils/validators";
+import { apiRequest } from "../utils/api";
 
 export default function Register() {
+  const navigate = useNavigate();
   const [form, setForm] = useState({
     fullName: "",
     email: "",
@@ -17,6 +19,7 @@ export default function Register() {
   });
   const [errors, setErrors] = useState({});
   const [statusMessage, setStatusMessage] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
 
   function handleChange(e) {
     const { name, type, checked, value } = e.target;
@@ -24,7 +27,7 @@ export default function Register() {
     setStatusMessage(null);
   }
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
     const nextErrors = validateRegister(form);
     setErrors(nextErrors);
@@ -35,10 +38,31 @@ export default function Register() {
       });
       return;
     }
-    setStatusMessage({
-      type: "success",
-      text: `Account details validated for ${form.fullName.trim()}.`,
-    });
+
+    setSubmitting(true);
+    try {
+      const data = await apiRequest("/api/auth/register", {
+        method: "POST",
+        body: JSON.stringify({
+          full_name: form.fullName.trim(),
+          email: form.email.trim().toLowerCase(),
+          password: form.password,
+          confirm_password: form.confirmPassword,
+        }),
+      });
+      setStatusMessage({
+        type: "success",
+        text: `Account created for ${data.user.full_name}. Redirecting to login...`,
+      });
+      setTimeout(() => navigate("/login"), 1200);
+    } catch (err) {
+      setStatusMessage({
+        type: "error",
+        text: err.message,
+      });
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -123,8 +147,8 @@ export default function Register() {
           )}
         </div>
 
-        <Button type="submit" className="mt-1 w-full">
-          Register
+        <Button type="submit" disabled={submitting} className="mt-1 w-full">
+          {submitting ? "Creating account..." : "Register"}
         </Button>
       </form>
     </AuthCard>
