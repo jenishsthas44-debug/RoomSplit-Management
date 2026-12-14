@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import Container from "./Container";
 import Button from "../ui/Button";
+import { useAuth } from "../../context/useAuth";
 
-const navLinks = [
+const publicLinks = [
   { label: "Features", to: "/#features" },
   { label: "How it works", to: "/#how" },
   { label: "Terms", to: "/terms" },
@@ -11,11 +12,26 @@ const navLinks = [
 
 export default function Navbar() {
   const [open, setOpen] = useState(false);
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+
+  const navLinks = user
+    ? [{ label: "Dashboard", to: "/dashboard" }, ...publicLinks]
+    : publicLinks;
+
+  async function handleLogout() {
+    setOpen(false);
+    await logout();
+    navigate("/login");
+  }
 
   return (
     <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
       <Container className="flex h-16 items-center justify-between">
-        <Link to="/" className="text-xl font-bold tracking-tight text-brand-700">
+        <Link
+          to={user ? "/dashboard" : "/"}
+          className="text-xl font-bold tracking-tight text-brand-700"
+        >
           RoomSplit
         </Link>
 
@@ -32,12 +48,25 @@ export default function Navbar() {
         </nav>
 
         <div className="hidden items-center gap-3 md:flex">
-          <Button as={Link} to="/login" variant="ghost">
-            Log in
-          </Button>
-          <Button as={Link} to="/register">
-            Create account
-          </Button>
+          {user ? (
+            <>
+              <span className="text-sm font-medium text-slate-700">
+                {user.full_name}
+              </span>
+              <Button type="button" variant="outline" onClick={handleLogout}>
+                Log out
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button as={Link} to="/login" variant="ghost">
+                Log in
+              </Button>
+              <Button as={Link} to="/register">
+                Create account
+              </Button>
+            </>
+          )}
         </div>
 
         <button
@@ -64,21 +93,34 @@ export default function Navbar() {
               </Link>
             ))}
             <div className="mt-2 flex flex-col gap-2">
-              <Button
-                as={Link}
-                to="/login"
-                variant="outline"
-                onClick={() => setOpen(false)}
-              >
-                Log in
-              </Button>
-              <Button
-                as={Link}
-                to="/register"
-                onClick={() => setOpen(false)}
-              >
-                Create account
-              </Button>
+              {user ? (
+                <>
+                  <p className="px-3 py-1 text-xs font-medium text-slate-500">
+                    Signed in as {user.full_name}
+                  </p>
+                  <Button type="button" variant="outline" onClick={handleLogout}>
+                    Log out
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Button
+                    as={Link}
+                    to="/login"
+                    variant="outline"
+                    onClick={() => setOpen(false)}
+                  >
+                    Log in
+                  </Button>
+                  <Button
+                    as={Link}
+                    to="/register"
+                    onClick={() => setOpen(false)}
+                  >
+                    Create account
+                  </Button>
+                </>
+              )}
             </div>
           </Container>
         </div>

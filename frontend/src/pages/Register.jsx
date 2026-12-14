@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import AuthCard from "../components/auth/AuthCard";
 import Alert from "../components/ui/Alert";
@@ -6,10 +6,12 @@ import Input from "../components/ui/Input";
 import PasswordInput from "../components/ui/PasswordInput";
 import Button from "../components/ui/Button";
 import { validateRegister } from "../utils/validators";
-import { apiRequest } from "../utils/api";
+import { useAuth } from "../context/useAuth";
 
 export default function Register() {
+  const { register } = useAuth();
   const navigate = useNavigate();
+  const redirectTimerRef = useRef(null);
   const [form, setForm] = useState({
     fullName: "",
     email: "",
@@ -20,6 +22,14 @@ export default function Register() {
   const [errors, setErrors] = useState({});
   const [statusMessage, setStatusMessage] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    return () => {
+      if (redirectTimerRef.current) {
+        clearTimeout(redirectTimerRef.current);
+      }
+    };
+  }, []);
 
   function handleChange(e) {
     const { name, type, checked, value } = e.target;
@@ -41,20 +51,23 @@ export default function Register() {
 
     setSubmitting(true);
     try {
-      const data = await apiRequest("/api/auth/register", {
-        method: "POST",
-        body: JSON.stringify({
-          full_name: form.fullName.trim(),
-          email: form.email.trim().toLowerCase(),
-          password: form.password,
-          confirm_password: form.confirmPassword,
-        }),
+      const data = await register({
+        full_name: form.fullName.trim(),
+        email: form.email.trim().toLowerCase(),
+        password: form.password,
+        confirm_password: form.confirmPassword,
       });
       setStatusMessage({
         type: "success",
         text: `Account created for ${data.user.full_name}. Redirecting to login...`,
       });
-      setTimeout(() => navigate("/login"), 1200);
+      redirectTimerRef.current = setTimeout(() => {
+        navigate("/login", {
+          state: {
+            registeredMessage: `Account created for ${data.user.full_name}. Please log in.`,
+          },
+        });
+      }, 1000);
     } catch (err) {
       setStatusMessage({
         type: "error",

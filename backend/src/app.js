@@ -28,8 +28,8 @@ app.get("/api/health", (req, res) => {
 app.get("/api/about", (req, res) => {
   res.json({
     project: "RoomSplit",
-    sprint: "Sprint 2",
-    version: "1.1.0",
+    sprint: "Sprint 3",
+    version: "1.2.0",
   });
 });
 

@@ -2,7 +2,7 @@ import pool from "../config/db.js";
 
 try {
   const result = await pool.query(
-    "SELECT id, full_name, email, created_at FROM users ORDER BY id",
+    "SELECT id, full_name, email, role, created_at FROM users ORDER BY id",
   );
   console.table(result.rows);
 } finally {

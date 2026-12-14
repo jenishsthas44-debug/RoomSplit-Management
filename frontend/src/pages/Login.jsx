@@ -1,17 +1,24 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import AuthCard from "../components/auth/AuthCard";
 import Alert from "../components/ui/Alert";
 import Input from "../components/ui/Input";
 import PasswordInput from "../components/ui/PasswordInput";
 import Button from "../components/ui/Button";
 import { validateLogin } from "../utils/validators";
-import { apiRequest } from "../utils/api";
+import { useAuth } from "../context/useAuth";
 
 export default function Login() {
+  const { login } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
   const [form, setForm] = useState({ email: "", password: "" });
   const [errors, setErrors] = useState({});
-  const [statusMessage, setStatusMessage] = useState(null);
+  const [statusMessage, setStatusMessage] = useState(() =>
+    location.state?.registeredMessage
+      ? { type: "success", text: location.state.registeredMessage }
+      : null,
+  );
   const [submitting, setSubmitting] = useState(false);
 
   function handleChange(e) {
@@ -33,17 +40,16 @@ export default function Login() {
 
     setSubmitting(true);
     try {
-      const data = await apiRequest("/api/auth/login", {
-        method: "POST",
-        body: JSON.stringify({
-          email: form.email.trim().toLowerCase(),
-          password: form.password,
-        }),
+      const data = await login({
+        email: form.email.trim().toLowerCase(),
+        password: form.password,
       });
       setStatusMessage({
         type: "success",
-        text: `Welcome back, ${data.user.full_name}! Logged in successfully.`,
+        text: `Welcome back, ${data.user.full_name}! Redirecting to your dashboard...`,
       });
+      const destination = location.state?.from || "/dashboard";
+      navigate(destination, { replace: true });
     } catch (err) {
       setStatusMessage({
         type: "error",

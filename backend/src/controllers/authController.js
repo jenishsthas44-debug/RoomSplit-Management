@@ -10,6 +10,16 @@ import {
 import { createUser, findByEmail } from "../models/userModel.js";
 import { getUserRooms } from "../models/roomModel.js";
 
+export function formatPublicUser(user) {
+  return {
+    id: user.id,
+    full_name: user.full_name,
+    email: user.email,
+    role: user.role ?? "roommate",
+    created_at: user.created_at,
+  };
+}
+
 export async function register(req, res) {
   const error = validateRegister(req.body);
   if (error) {
@@ -30,7 +40,7 @@ export async function register(req, res) {
 
   res.status(201).json({
     message: "Registered successfully",
-    user,
+    user: formatPublicUser(user),
   });
 }
 
@@ -57,12 +67,7 @@ export async function login(req, res) {
   res.json({
     message: "Logged in successfully",
     token,
-    user: {
-      id: user.id,
-      full_name: user.full_name,
-      email: user.email,
-      created_at: user.created_at,
-    },
+    user: formatPublicUser(user),
   });
 }
 
@@ -74,7 +79,7 @@ export function logout(req, res) {
 export async function getMe(req, res) {
   const rooms = await getUserRooms(req.user.id);
   res.json({
-    user: req.user,
+    user: formatPublicUser(req.user),
     rooms,
   });
 }
