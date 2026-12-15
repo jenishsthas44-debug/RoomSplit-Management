@@ -23,7 +23,7 @@ Full-stack web application for **RoomSplit**, a roommate expense management syst
    - Terms and Conditions Page (`/terms`)
    - 404 Not Found Page (`*`)
 
-## Sprint 3 (Current)
+## Sprint 3 (Completed)
 1. **Connected Authentication Flow**
    - `AuthProvider` (`frontend/src/context/AuthContext.jsx`) managing session state via `/api/auth/me`, `/api/auth/login`, `/api/auth/register`, and `/api/auth/logout`
    - `ProtectedRoute` and `GuestRoute` guards with automatic redirect to `/dashboard` after login and `/login` after registration
@@ -31,6 +31,21 @@ Full-stack web application for **RoomSplit**, a roommate expense management syst
 2. **Dashboard Page (`/dashboard`)**
    - Displays user name (`full_name`), account role (`role`), and date & time the user was created (`created_at`), plus email
    - Household rooms management (Create Room, Join Room, view joined rooms and members)
+
+## Sprint 4 (Current)
+1. **Complete Frontend Pages**
+   - Protected pages: `/dashboard`, `/expenses`, `/expenses/new`, `/balances`, `/settlements`, `/reports`, `/reminders`
+   - Public pages: `/`, `/login`, `/register`, `/terms`, `*`
+2. **Strengthened Auth & Expense Validation**
+   - Frontend & backend validation for full name, email format, password letter+number requirement, confirm password, and expense inputs
+3. **Expense CRUD (`backend/src/routes/expenseRoutes.js`)**
+   - `POST /api/expenses` (Create with automatic Equal or Custom split calculation in `expense_shares`)
+   - `GET /api/expenses` & `GET /api/expenses/:id` (Retrieve with search, room, and category filters)
+   - `PUT /api/expenses/:id` (Update expense and recalculate shares)
+   - `DELETE /api/expenses/:id` (Delete expense)
+4. **Role-Based Access Control (RBAC)**
+   - Roommates (`member`) can create and retrieve expenses in rooms they belong to
+   - Room Admins (`admin`) can create, retrieve, update, and delete expenses (`requireExpenseAdmin` middleware returns `403` for non-admin members)
 
 ## Quick Start
 ### Backend

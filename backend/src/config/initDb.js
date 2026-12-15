@@ -4,6 +4,10 @@ import {
   createRoomsTable,
   createRoomMembersTable,
 } from "../models/roomModel.js";
+import {
+  createExpensesTable,
+  createExpenseSharesTable,
+} from "../models/expenseModel.js";
 
 export async function initDb() {
   await ensureDatabase();
@@ -11,4 +15,6 @@ export async function initDb() {
   await createUsersTable();
   await createRoomsTable();
   await createRoomMembersTable();
+  await createExpensesTable();
+  await createExpenseSharesTable();
 }

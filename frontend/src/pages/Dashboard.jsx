@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import Container from "../components/layout/Container";
 import Card from "../components/ui/Card";
 import Button from "../components/ui/Button";
@@ -126,12 +126,33 @@ export default function Dashboard() {
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <Button as={Link} to="/expenses/new">
+            Add expense
+          </Button>
           <Button type="button" variant="outline" onClick={handleLogout}>
             Log out
           </Button>
         </div>
       </div>
+
+      <section aria-label="Quick navigation" className="mt-6 flex flex-wrap gap-2">
+        <Button as={Link} to="/expenses" variant="outline" className="min-h-9 px-3.5 text-xs">
+          Expense History (CRUD)
+        </Button>
+        <Button as={Link} to="/balances" variant="outline" className="min-h-9 px-3.5 text-xs">
+          Balance Dashboard
+        </Button>
+        <Button as={Link} to="/settlements" variant="outline" className="min-h-9 px-3.5 text-xs">
+          Settlements
+        </Button>
+        <Button as={Link} to="/reports" variant="outline" className="min-h-9 px-3.5 text-xs">
+          Monthly Reports
+        </Button>
+        <Button as={Link} to="/reminders" variant="outline" className="min-h-9 px-3.5 text-xs">
+          Bill Reminders
+        </Button>
+      </section>
 
       <section aria-label="Account summary" className="mt-8 grid gap-4 sm:grid-cols-3">
         <Card>

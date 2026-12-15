@@ -27,3 +27,12 @@ export function formatDateTime(value) {
     second: "2-digit",
   }).format(date);
 }
+
+export function formatCurrency(amount) {
+  const numeric = Number(amount);
+  if (!Number.isFinite(numeric)) return "NPR 0.00";
+  return `NPR ${numeric.toLocaleString(undefined, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+}

@@ -22,7 +22,9 @@ export default function Login() {
   const [submitting, setSubmitting] = useState(false);
 
   function handleChange(e) {
-    setForm({ ...form, [e.target.name]: e.target.value });
+    const { name, value } = e.target;
+    setForm((prev) => ({ ...prev, [name]: value }));
+    setErrors((prev) => ({ ...prev, [name]: undefined }));
     setStatusMessage(null);
   }
 

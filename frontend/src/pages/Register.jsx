@@ -33,7 +33,8 @@ export default function Register() {
 
   function handleChange(e) {
     const { name, type, checked, value } = e.target;
-    setForm({ ...form, [name]: type === "checkbox" ? checked : value });
+    setForm((prev) => ({ ...prev, [name]: type === "checkbox" ? checked : value }));
+    setErrors((prev) => ({ ...prev, [name]: undefined }));
     setStatusMessage(null);
   }
 
@@ -118,7 +119,7 @@ export default function Register() {
           id="password"
           name="password"
           label="Password"
-          placeholder="Minimum 8 characters"
+          placeholder="8+ chars with a letter and number"
           autoComplete="new-password"
           value={form.password}
           onChange={handleChange}

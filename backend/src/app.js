@@ -6,6 +6,7 @@ import { notFound } from "./middleware/notFound.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 import authRoutes from "./routes/authRoutes.js";
 import roomRoutes from "./routes/roomRoutes.js";
+import expenseRoutes from "./routes/expenseRoutes.js";
 
 const app = express();
 
@@ -28,13 +29,14 @@ app.get("/api/health", (req, res) => {
 app.get("/api/about", (req, res) => {
   res.json({
     project: "RoomSplit",
-    sprint: "Sprint 3",
-    version: "1.2.0",
+    sprint: "Sprint 4",
+    version: "1.3.0",
   });
 });
 
 app.use("/api/auth", authRoutes);
 app.use("/api/rooms", roomRoutes);
+app.use("/api/expenses", expenseRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

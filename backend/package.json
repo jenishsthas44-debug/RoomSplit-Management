@@ -1,7 +1,7 @@
 {
   "name": "roomsplit-backend",
-  "version": "1.2.0",
-  "description": "RoomSplit roommate expense management backend (Sprint 3)",
+  "version": "1.3.0",
+  "description": "RoomSplit roommate expense management backend (Sprint 4)",
   "license": "ISC",
   "author": "Jenish Shrestha",
   "type": "module",

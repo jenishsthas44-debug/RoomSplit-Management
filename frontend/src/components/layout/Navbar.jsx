@@ -10,14 +10,21 @@ const publicLinks = [
   { label: "Terms", to: "/terms" },
 ];
 
+const appLinks = [
+  { label: "Dashboard", to: "/dashboard" },
+  { label: "Expenses", to: "/expenses" },
+  { label: "Balances", to: "/balances" },
+  { label: "Settlements", to: "/settlements" },
+  { label: "Reports", to: "/reports" },
+  { label: "Reminders", to: "/reminders" },
+];
+
 export default function Navbar() {
   const [open, setOpen] = useState(false);
   const { user, logout } = useAuth();
   const navigate = useNavigate();
 
-  const navLinks = user
-    ? [{ label: "Dashboard", to: "/dashboard" }, ...publicLinks]
-    : publicLinks;
+  const navLinks = user ? appLinks : publicLinks;
 
   async function handleLogout() {
     setOpen(false);
