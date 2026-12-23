@@ -10,12 +10,12 @@ export default function ExpenseFilters({
   onReset,
 }) {
   return (
-    <div className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-4 sm:items-end">
+    <div className="grid gap-3 rounded-xl border border-stone-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-4 lg:items-end">
       <Input
         id="filterSearch"
         name="search"
         label="Search"
-        placeholder="Search title or payer..."
+        placeholder="Title, category, or payer..."
         value={filters.search}
         onChange={(e) => onChange("search", e.target.value)}
       />

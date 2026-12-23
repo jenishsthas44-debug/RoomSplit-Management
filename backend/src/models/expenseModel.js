@@ -14,9 +14,14 @@ export async function createExpensesTable() {
         CHECK (split_type IN ('equal', 'custom')),
       expense_date DATE NOT NULL DEFAULT CURRENT_DATE,
       notes TEXT NOT NULL DEFAULT '',
+      receipt_url TEXT,
       created_at TIMESTAMP NOT NULL DEFAULT NOW(),
       updated_at TIMESTAMP NOT NULL DEFAULT NOW()
     )
+  `);
+  await pool.query(`
+    ALTER TABLE expenses
+    ADD COLUMN IF NOT EXISTS receipt_url TEXT
   `);
 }
 
@@ -49,6 +54,7 @@ export async function findExpenseById(expenseId) {
        e.split_type,
        TO_CHAR(e.expense_date, 'YYYY-MM-DD') AS expense_date,
        e.notes,
+       e.receipt_url,
        e.created_at,
        e.updated_at
      FROM expenses e
@@ -69,6 +75,7 @@ export async function findExpenseShares(expenseId) {
        es.user_id,
        u.full_name,
        u.email,
+       u.profile_picture,
        es.share_amount::float8 AS share_amount
      FROM expense_shares es
      JOIN users u ON u.id = es.user_id
@@ -115,6 +122,7 @@ export async function getExpensesForUser(userId, filters = {}) {
        e.split_type,
        TO_CHAR(e.expense_date, 'YYYY-MM-DD') AS expense_date,
        e.notes,
+       e.receipt_url,
        e.created_at,
        e.updated_at
      FROM expenses e
@@ -153,6 +161,7 @@ export async function createExpenseWithShares({
   splitType,
   expenseDate,
   notes = "",
+  receiptUrl = null,
   shares,
 }) {
   const client = await pool.connect();
@@ -161,9 +170,9 @@ export async function createExpenseWithShares({
 
     const expenseResult = await client.query(
       `INSERT INTO expenses (
-         room_id, paid_by, created_by, title, category, amount, split_type, expense_date, notes
+         room_id, paid_by, created_by, title, category, amount, split_type, expense_date, notes, receipt_url
        )
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
        RETURNING id`,
       [
         roomId,
@@ -175,6 +184,7 @@ export async function createExpenseWithShares({
         splitType,
         expenseDate,
         notes,
+        receiptUrl,
       ],
     );
 
@@ -195,7 +205,7 @@ export async function createExpenseWithShares({
 
 export async function updateExpenseWithShares(
   expenseId,
-  { paidBy, title, category, amount, splitType, expenseDate, notes = "", shares },
+  { paidBy, title, category, amount, splitType, expenseDate, notes = "", receiptUrl, shares },
 ) {
   const client = await pool.connect();
   try {
@@ -210,9 +220,10 @@ export async function updateExpenseWithShares(
            split_type = $5,
            expense_date = $6,
            notes = $7,
+           receipt_url = COALESCE($8, receipt_url),
            updated_at = NOW()
-       WHERE id = $8`,
-      [paidBy, title, category, amount, splitType, expenseDate, notes, expenseId],
+       WHERE id = $9`,
+      [paidBy, title, category, amount, splitType, expenseDate, notes, receiptUrl ?? null, expenseId],
     );
 
     await replaceExpenseShares(client, expenseId, shares);

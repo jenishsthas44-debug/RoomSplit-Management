@@ -32,20 +32,36 @@ Full-stack web application for **RoomSplit**, a roommate expense management syst
    - Displays user name (`full_name`), account role (`role`), and date & time the user was created (`created_at`), plus email
    - Household rooms management (Create Room, Join Room, view joined rooms and members)
 
-## Sprint 4 (Current)
+## Sprint 4 (Completed)
 1. **Complete Frontend Pages**
    - Protected pages: `/dashboard`, `/expenses`, `/expenses/new`, `/balances`, `/settlements`, `/reports`, `/reminders`
    - Public pages: `/`, `/login`, `/register`, `/terms`, `*`
 2. **Strengthened Auth & Expense Validation**
    - Frontend & backend validation for full name, email format, password letter+number requirement, confirm password, and expense inputs
 3. **Expense CRUD (`backend/src/routes/expenseRoutes.js`)**
-   - `POST /api/expenses` (Create with automatic Equal or Custom split calculation in `expense_shares`)
-   - `GET /api/expenses` & `GET /api/expenses/:id` (Retrieve with search, room, and category filters)
-   - `PUT /api/expenses/:id` (Update expense and recalculate shares)
-   - `DELETE /api/expenses/:id` (Delete expense)
+   - `POST /api/expenses`, `GET /api/expenses`, `GET /api/expenses/:id`, `PUT /api/expenses/:id`, `DELETE /api/expenses/:id`
 4. **Role-Based Access Control (RBAC)**
    - Roommates (`member`) can create and retrieve expenses in rooms they belong to
-   - Room Admins (`admin`) can create, retrieve, update, and delete expenses (`requireExpenseAdmin` middleware returns `403` for non-admin members)
+   - Room Admins (`admin`) can create, retrieve, update, and delete expenses
+
+## Sprint 5 (Current)
+1. **Expanded Frontend Pages & Custom Editorial Design**
+   - Dedicated workspace shell (`AppShell` + responsive `Sidebar`) filling large screens cleanly (`max-w-[1600px]` fluid container)
+   - New pages: `/rooms` (Rooms & Members management) and `/profile` (Profile & Picture management), plus live data on `/balances`, `/settlements`, `/reports`, and `/reminders`
+   - Custom visual assets in `frontend/src/assets/images/` (`hero-flat.jpg`, `auth-flat.jpg`, `household-banner.jpg`)
+2. **User & Admin CRUDs**
+   - **Settlements CRUD** (`/api/settlements`): User & Admin create/retrieve/update/delete settlements with payment proof upload
+   - **Bill Reminders CRUD** (`/api/reminders`): Admin create/update/delete reminders; roommates retrieve due dates
+   - **Rooms & Members CRUD** (`/api/rooms`): Create, Join, Rename room, Update member role, Leave/Remove member, Delete room, and live `/api/rooms/:id/balances`
+   - **Profile CRUD** (`/api/auth/profile`): Update name and profile picture
+3. **Mandatory User Profile Picture / Optional Admin Picture + File Uploads**
+   - Multer upload middleware (`backend/src/middleware/uploadMiddleware.js`) storing profile photos (`/uploads/profiles`) and bill receipts/proofs (`/uploads/receipts`)
+   - Users (`roommate`) must upload a profile picture at registration and retain one; `admin` accounts have profile picture optional
+4. **Postman Collection**
+   - `backend/postman/RoomSplit_Sprint5.postman_collection.json` covering all Sprint 5 APIs, file uploads, validation checks, and RBAC assertions
+5. **Clean Folder Structure**
+   - `frontend/src/services/` (`api.js`, `authService.js`, `roomService.js`, `expenseService.js`, `settlementService.js`, `reminderService.js`)
+   - `backend/src/` separated into `config`, `controllers`, `middleware`, `models`, `routes`, `scripts`, `tests`, `utils`, and `uploads/`
 
 ## Quick Start
 ### Backend

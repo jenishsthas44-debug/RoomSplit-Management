@@ -1,71 +1,76 @@
 import Container from "../layout/Container";
-import FeatureCard from "./FeatureCard";
 
-const features = [
+const capabilities = [
   {
-    title: "Secure login",
+    code: "01 / AUTH & ROLES",
+    title: "Role-aware registration with photo verification",
     description:
-      "Register and log in safely with hashed passwords and protected JWT sessions.",
+      "Roommates upload a mandatory profile picture at sign-up so every member in a flat is recognizable. Room Admins can set up accounts optionally.",
   },
   {
-    title: "Create / Join room",
+    code: "02 / HOUSEHOLDS",
+    title: "6-character room codes & member management",
     description:
-      "Set up your shared flat and invite roommates with a unique 6-character room code.",
+      "Create a household like Flat 4B - Baneshwor, invite flatmates by code, promote co-admins, or update room settings.",
   },
   {
-    title: "Add expenses",
+    code: "03 / EXPENSES & RECEIPTS",
+    title: "Automatic splits with bill receipt uploads",
     description:
-      "Record rent, electricity, groceries, Wi-Fi, and water tanker bills in one place.",
+      "Log rent, electricity, water, or groceries in NPR, attach receipt images or PDFs, and calculate equal or custom shares accurately.",
   },
   {
-    title: "Auto splitting",
+    code: "04 / BALANCES & SETTLEMENTS",
+    title: "Live net balances & payment proof tracking",
     description:
-      "Split every bill equally across roommates or enter custom shares for each person.",
+      "See exactly who owes whom after netting expenses against paid eSewa, Khalti, Cash, or bank settlements.",
   },
   {
-    title: "Balance dashboard",
+    code: "05 / REMINDERS",
+    title: "Recurring household due-date schedule",
     description:
-      "See monthly household spending, what you are owed, and who owes whom at a glance.",
+      "Room Admins manage monthly rent, internet, and utility reminders so bills are never paid late.",
   },
   {
-    title: "Settle & track",
+    code: "06 / REPORTS",
+    title: "Monthly totals & category breakdowns",
     description:
-      "Mark debts as paid via Cash, eSewa, or Khalti and keep a clear payment record.",
-  },
-  {
-    title: "History & filters",
-    description:
-      "Browse past expenses and filter by date, roommate, or spending category.",
-  },
-  {
-    title: "Reports & reminders",
-    description:
-      "View monthly spending charts and get reminders before recurring bills are due.",
+      "Review real spending trends across categories and months directly from your recorded household ledger.",
   },
 ];
 
 export default function Features() {
   return (
-    <section id="features" className="scroll-mt-16 bg-white py-16 sm:py-20">
+    <section id="features" className="scroll-mt-16 border-b border-stone-200 bg-white py-14 sm:py-20">
       <Container>
-        <div className="mx-auto max-w-2xl text-center">
-          <h2 className="text-3xl font-bold text-slate-900 sm:text-4xl">
-            RoomSplit key features
-          </h2>
-          <p className="mt-3 text-slate-600">
-            Everything roommates need to keep shared house finances simple,
-            automatic, and fair.
+        <div className="flex flex-col gap-4 border-b border-stone-200 pb-8 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <p className="text-xs font-semibold tracking-widest text-brand-700 uppercase">
+              Built For Shared Living
+            </p>
+            <h2 className="mt-2 text-3xl font-bold tracking-tight text-stone-900 sm:text-4xl">
+              Practical tools for every flatmate and Room Admin
+            </h2>
+          </div>
+          <p className="max-w-md text-sm text-stone-600">
+            Every page connects directly to the PostgreSQL ledger with role-based
+            permissions for members and Room Admins.
           </p>
         </div>
 
-        <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {features.map((feature, index) => (
-            <FeatureCard
-              key={feature.title}
-              number={index + 1}
-              title={feature.title}
-              description={feature.description}
-            />
+        <div className="mt-8 grid gap-px overflow-hidden rounded-xl border border-stone-200 bg-stone-200 md:grid-cols-2 lg:grid-cols-3">
+          {capabilities.map((item) => (
+            <div key={item.code} className="bg-white p-6 sm:p-8">
+              <p className="font-mono text-xs font-semibold text-brand-700">
+                {item.code}
+              </p>
+              <h3 className="mt-3 text-lg font-semibold text-stone-900">
+                {item.title}
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed text-stone-600">
+                {item.description}
+              </p>
+            </div>
           ))}
         </div>
       </Container>

@@ -5,12 +5,12 @@ const year = new Date().getFullYear();
 
 export default function Footer() {
   return (
-    <footer className="border-t border-slate-200 bg-white py-8">
-      <Container className="flex flex-col items-center justify-between gap-4 text-center text-sm text-slate-600 sm:flex-row sm:text-left">
+    <footer className="border-t border-stone-200 bg-white py-8">
+      <Container className="flex flex-col items-center justify-between gap-4 text-center text-sm text-stone-600 sm:flex-row sm:text-left">
         <div>
           <p className="font-semibold text-brand-700">RoomSplit</p>
-          <p className="text-xs text-slate-500">
-            Roommate Expense Management Website — Simple. Fair. Transparent.
+          <p className="text-xs text-stone-500">
+            Roommate Expense Management — Built for shared flats in Nepal.
           </p>
         </div>
 
@@ -29,7 +29,7 @@ export default function Footer() {
           </Link>
         </div>
 
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-stone-500">
           &copy; {year} RoomSplit. All rights reserved.
         </p>
       </Container>

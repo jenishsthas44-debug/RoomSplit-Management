@@ -12,13 +12,21 @@ import {
   getExpensesForUser,
   updateExpenseWithShares,
 } from "../models/expenseModel.js";
+import { toPublicUploadPath } from "../middleware/uploadMiddleware.js";
+
+function parseRawShares(rawShares) {
+  if (typeof rawShares === "string") {
+    return JSON.parse(rawShares);
+  }
+  return rawShares;
+}
 
 async function resolveSharesForRoom(roomId, amount, splitType, rawShares) {
   const members = await getRoomMembers(roomId);
   const memberIds = members.map((member) => member.id);
 
   if (splitType === "custom") {
-    return validateCustomShares(amount, rawShares, memberIds);
+    return validateCustomShares(amount, parseRawShares(rawShares), memberIds);
   }
   return computeEqualShares(amount, memberIds);
 }
@@ -88,10 +96,13 @@ export async function createExpense(req, res) {
     "equal"
   ).toLowerCase();
   const expenseDate =
-    req.body.expense_date ??
-    req.body.expenseDate ??
+    req.body.expense_date ||
+    req.body.expenseDate ||
     new Date().toISOString().slice(0, 10);
   const notes = typeof req.body.notes === "string" ? req.body.notes.trim() : "";
+  const receiptUrl = req.file
+    ? toPublicUploadPath("receipts", req.file.filename)
+    : null;
 
   const paidBy = await resolvePaidBy(roomId, req.body.paid_by, req.userId);
   const shares = await resolveSharesForRoom(
@@ -111,6 +122,7 @@ export async function createExpense(req, res) {
     splitType,
     expenseDate,
     notes,
+    receiptUrl,
     shares,
   });
 
@@ -140,8 +152,11 @@ export async function updateExpense(req, res) {
     req.expense.split_type
   ).toLowerCase();
   const expenseDate =
-    req.body.expense_date ?? req.body.expenseDate ?? req.expense.expense_date;
+    req.body.expense_date || req.body.expenseDate || req.expense.expense_date;
   const notes = typeof req.body.notes === "string" ? req.body.notes.trim() : "";
+  const receiptUrl = req.file
+    ? toPublicUploadPath("receipts", req.file.filename)
+    : undefined;
 
   const paidBy = await resolvePaidBy(
     roomId,
@@ -163,6 +178,7 @@ export async function updateExpense(req, res) {
     splitType,
     expenseDate,
     notes,
+    receiptUrl,
     shares,
   });
 

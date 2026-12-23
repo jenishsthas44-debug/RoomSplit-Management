@@ -19,6 +19,7 @@ test("formatPublicUser includes role and created_at while omitting password_hash
     full_name: "Unish Gautam",
     email: "unish@roomsplit.com",
     role: "roommate",
+    profile_picture: null,
     created_at: createdAt,
   });
   assert.equal("password_hash" in result, false);

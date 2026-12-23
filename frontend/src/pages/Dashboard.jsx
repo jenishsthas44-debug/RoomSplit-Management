@@ -1,388 +1,251 @@
-import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import Container from "../components/layout/Container";
-import Card from "../components/ui/Card";
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import Avatar from "../components/ui/Avatar";
+import Badge from "../components/ui/Badge";
 import Button from "../components/ui/Button";
-import Input from "../components/ui/Input";
-import Alert from "../components/ui/Alert";
+import Card from "../components/ui/Card";
 import { useAuth } from "../context/useAuth";
-import { apiRequest } from "../utils/api";
-import { formatDateTime, formatRole } from "../utils/formatters";
+import { listExpenses } from "../services/expenseService";
+import { listReminders } from "../services/reminderService";
+import { listSettlements } from "../services/settlementService";
+import {
+  formatCurrency,
+  formatDateTime,
+  formatRole,
+} from "../utils/formatters";
+import householdBannerImg from "../assets/images/household-banner.jpg";
 
 export default function Dashboard() {
-  const { user, rooms, refreshAuth, logout } = useAuth();
-  const navigate = useNavigate();
+  const { user, rooms } = useAuth();
+  const [recentExpenses, setRecentExpenses] = useState([]);
+  const [reminders, setReminders] = useState([]);
+  const [pendingSettlements, setPendingSettlements] = useState([]);
 
-  const [roomName, setRoomName] = useState("");
-  const [roomCode, setRoomCode] = useState("");
-  const [roomStatus, setRoomStatus] = useState(null);
-  const [submittingRoom, setSubmittingRoom] = useState(false);
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      listExpenses().catch(() => ({ expenses: [] })),
+      listReminders().catch(() => ({ reminders: [] })),
+      listSettlements({ status: "Pending" }).catch(() => ({ settlements: [] })),
+    ]).then(([expRes, remRes, setRes]) => {
+      if (!active) return;
+      setRecentExpenses((expRes.expenses || []).slice(0, 4));
+      setReminders((remRes.reminders || []).slice(0, 4));
+      setPendingSettlements(setRes.settlements || []);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
-  const [selectedRoom, setSelectedRoom] = useState(null);
-  const [roomMembers, setRoomMembers] = useState([]);
-  const [loadingMembers, setLoadingMembers] = useState(false);
-
-  async function handleLogout() {
-    await logout();
-    navigate("/login");
-  }
-
-  async function handleCreateRoom(e) {
-    e.preventDefault();
-    const trimmed = roomName.trim();
-    if (trimmed.length < 2) {
-      setRoomStatus({
-        type: "error",
-        text: "Room name must be at least 2 characters.",
-      });
-      return;
-    }
-
-    setSubmittingRoom(true);
-    setRoomStatus(null);
-    try {
-      const data = await apiRequest("/api/rooms", {
-        method: "POST",
-        body: JSON.stringify({ room_name: trimmed }),
-      });
-      setRoomName("");
-      await refreshAuth();
-      setRoomStatus({
-        type: "success",
-        text: `Created room "${data.room.room_name}" (Code: ${data.room.room_code}).`,
-      });
-    } catch (err) {
-      setRoomStatus({ type: "error", text: err.message });
-    } finally {
-      setSubmittingRoom(false);
-    }
-  }
-
-  async function handleJoinRoom(e) {
-    e.preventDefault();
-    const normalized = roomCode.trim().toUpperCase();
-    if (!/^[A-Z0-9]{6}$/.test(normalized)) {
-      setRoomStatus({
-        type: "error",
-        text: "Room code must be 6 alphanumeric characters.",
-      });
-      return;
-    }
-
-    setSubmittingRoom(true);
-    setRoomStatus(null);
-    try {
-      const data = await apiRequest("/api/rooms/join", {
-        method: "POST",
-        body: JSON.stringify({ room_code: normalized }),
-      });
-      setRoomCode("");
-      await refreshAuth();
-      setRoomStatus({
-        type: "success",
-        text: `Joined room "${data.room.room_name}" successfully.`,
-      });
-    } catch (err) {
-      setRoomStatus({ type: "error", text: err.message });
-    } finally {
-      setSubmittingRoom(false);
-    }
-  }
-
-  async function handleViewMembers(roomId) {
-    if (selectedRoom?.id === roomId) {
-      setSelectedRoom(null);
-      setRoomMembers([]);
-      return;
-    }
-
-    setLoadingMembers(true);
-    try {
-      const data = await apiRequest(`/api/rooms/${roomId}`);
-      setSelectedRoom(data.room);
-      setRoomMembers(Array.isArray(data.members) ? data.members : []);
-    } catch (err) {
-      setRoomStatus({ type: "error", text: err.message });
-    } finally {
-      setLoadingMembers(false);
-    }
-  }
-
-  const displayRole = formatRole(user?.role);
-  const createdAtFormatted = formatDateTime(user?.created_at);
+  const totalSpent = recentExpenses.reduce(
+    (sum, item) => sum + Number(item.amount || 0),
+    0,
+  );
 
   return (
-    <Container className="py-10">
-      <div className="flex flex-col gap-4 border-b border-slate-200 pb-6 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <p className="text-xs font-semibold tracking-wider text-brand-700 uppercase">
-            Dashboard
-          </p>
-          <h1 className="mt-1 text-2xl font-bold text-slate-900 sm:text-3xl">
-            Welcome, {user?.full_name}
-          </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Your RoomSplit account overview and household workspace.
-          </p>
+    <div className="w-full space-y-6">
+      <div className="grid overflow-hidden rounded-2xl border border-stone-200 bg-white lg:grid-cols-12">
+        <div className="flex flex-col justify-between p-6 sm:p-8 lg:col-span-8">
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
+            <Avatar
+              src={user?.profile_picture}
+              name={user?.full_name}
+              size="xl"
+            />
+            <div>
+              <p className="text-xs font-semibold tracking-widest text-brand-700 uppercase">
+                Account Overview
+              </p>
+              <h1 className="mt-1 text-2xl font-bold text-stone-900 sm:text-3xl">
+                {user?.full_name}
+              </h1>
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-stone-600">
+                <Badge variant="brand">{formatRole(user?.role)}</Badge>
+                <span>•</span>
+                <span>{user?.email}</span>
+              </div>
+            </div>
+          </div>
+
+          <dl className="mt-6 grid gap-4 border-t border-stone-200 pt-5 sm:grid-cols-3">
+            <div>
+              <dt className="text-xs font-medium text-stone-500 uppercase">
+                User Name
+              </dt>
+              <dd className="mt-1 text-sm font-semibold text-stone-900">
+                {user?.full_name}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs font-medium text-stone-500 uppercase">
+                Role
+              </dt>
+              <dd className="mt-1 text-sm font-semibold text-stone-900">
+                {formatRole(user?.role)}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs font-medium text-stone-500 uppercase">
+                Created Date &amp; Time
+              </dt>
+              <dd className="mt-1 text-sm font-semibold text-stone-900">
+                {formatDateTime(user?.created_at)}
+              </dd>
+            </div>
+          </dl>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <Button as={Link} to="/expenses/new">
-            Add expense
-          </Button>
-          <Button type="button" variant="outline" onClick={handleLogout}>
-            Log out
-          </Button>
+        <div className="border-t border-stone-200 lg:col-span-4 lg:border-t-0 lg:border-l">
+          <img
+            src={householdBannerImg}
+            alt="RoomSplit household keys and ledger notebook"
+            className="h-48 w-full object-cover lg:h-full"
+          />
         </div>
       </div>
 
-      <section aria-label="Quick navigation" className="mt-6 flex flex-wrap gap-2">
-        <Button as={Link} to="/expenses" variant="outline" className="min-h-9 px-3.5 text-xs">
-          Expense History (CRUD)
-        </Button>
-        <Button as={Link} to="/balances" variant="outline" className="min-h-9 px-3.5 text-xs">
-          Balance Dashboard
-        </Button>
-        <Button as={Link} to="/settlements" variant="outline" className="min-h-9 px-3.5 text-xs">
-          Settlements
-        </Button>
-        <Button as={Link} to="/reports" variant="outline" className="min-h-9 px-3.5 text-xs">
-          Monthly Reports
-        </Button>
-        <Button as={Link} to="/reminders" variant="outline" className="min-h-9 px-3.5 text-xs">
-          Bill Reminders
-        </Button>
-      </section>
-
-      <section aria-label="Account summary" className="mt-8 grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Card>
-          <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
-            User name
+          <p className="text-xs font-semibold text-stone-500 uppercase">
+            Joined Households
           </p>
-          <p className="mt-2 text-lg font-bold text-slate-900">
-            {user?.full_name}
+          <p className="mt-2 text-2xl font-bold text-stone-900">
+            {rooms.length}
           </p>
-          <p className="mt-1 text-xs text-slate-500">{user?.email}</p>
+          <Link
+            to="/rooms"
+            className="mt-2 inline-block text-xs font-semibold text-brand-700 hover:underline"
+          >
+            Manage rooms &amp; members &rarr;
+          </Link>
         </Card>
 
         <Card>
-          <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
-            Role
+          <p className="text-xs font-semibold text-stone-500 uppercase">
+            Recent Expenses Total
           </p>
-          <div className="mt-2 flex items-center gap-2">
-            <span className="inline-flex items-center rounded-full bg-brand-50 px-3 py-1 text-sm font-semibold text-brand-700 ring-1 ring-brand-200">
-              {displayRole}
-            </span>
-          </div>
-          <p className="mt-2 text-xs text-slate-500">
-            {rooms.some((room) => room.role === "admin")
-              ? "Room Admin in at least one household"
-              : "Standard RoomSplit account"}
+          <p className="mt-2 text-2xl font-bold text-stone-900">
+            {formatCurrency(totalSpent)}
           </p>
+          <Link
+            to="/expenses"
+            className="mt-2 inline-block text-xs font-semibold text-brand-700 hover:underline"
+          >
+            Open expense ledger &rarr;
+          </Link>
         </Card>
 
         <Card>
-          <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
-            Created at
+          <p className="text-xs font-semibold text-stone-500 uppercase">
+            Pending Settlements
           </p>
-          <p className="mt-2 text-base font-bold text-slate-900">
-            {createdAtFormatted}
+          <p className="mt-2 text-2xl font-bold text-stone-900">
+            {pendingSettlements.length}
           </p>
-          <p className="mt-1 text-xs text-slate-500">
-            Account registration date &amp; time
-          </p>
+          <Link
+            to="/settlements"
+            className="mt-2 inline-block text-xs font-semibold text-brand-700 hover:underline"
+          >
+            Review settlements &rarr;
+          </Link>
         </Card>
-      </section>
 
-      <Card className="mt-6">
-        <h2 className="text-lg font-semibold text-slate-900">
-          Account Details
-        </h2>
-        <p className="mt-1 text-sm text-slate-600">
-          Verified profile information returned by the RoomSplit backend.
-        </p>
-
-        <dl className="mt-5 grid gap-4 border-t border-slate-100 pt-5 sm:grid-cols-2 lg:grid-cols-4">
-          <div>
-            <dt className="text-xs font-medium text-slate-500 uppercase">
-              User Name
-            </dt>
-            <dd className="mt-1 text-sm font-semibold text-slate-900">
-              {user?.full_name}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-xs font-medium text-slate-500 uppercase">
-              Role
-            </dt>
-            <dd className="mt-1 text-sm font-semibold text-slate-900">
-              {displayRole}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-xs font-medium text-slate-500 uppercase">
-              Email Address
-            </dt>
-            <dd className="mt-1 text-sm font-semibold text-slate-900">
-              {user?.email}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-xs font-medium text-slate-500 uppercase">
-              Date &amp; Time Created
-            </dt>
-            <dd className="mt-1 text-sm font-semibold text-slate-900">
-              {createdAtFormatted}
-            </dd>
-          </div>
-        </dl>
-      </Card>
-
-      <section aria-label="Household rooms" className="mt-8">
-        <div className="mb-4 flex flex-col gap-1">
-          <h2 className="text-xl font-bold text-slate-900">Your Household</h2>
-          <p className="text-sm text-slate-600">
-            Create a new room or join your roommates with a 6-character code.
+        <Card>
+          <p className="text-xs font-semibold text-stone-500 uppercase">
+            Upcoming Reminders
           </p>
-        </div>
+          <p className="mt-2 text-2xl font-bold text-stone-900">
+            {reminders.length}
+          </p>
+          <Link
+            to="/reminders"
+            className="mt-2 inline-block text-xs font-semibold text-brand-700 hover:underline"
+          >
+            View due dates &rarr;
+          </Link>
+        </Card>
+      </div>
 
-        <div className="mb-4">
-          <Alert type={roomStatus?.type}>{roomStatus?.text}</Alert>
-        </div>
-
-        <div className="grid gap-6 md:grid-cols-2">
-          <Card>
-            <h3 className="text-base font-semibold text-slate-900">
-              Create a room
-            </h3>
-            <p className="mt-1 text-xs text-slate-500">
-              You become the room admin and receive a shareable room code.
-            </p>
-            <form onSubmit={handleCreateRoom} className="mt-4 flex flex-col gap-3">
-              <Input
-                id="roomName"
-                name="roomName"
-                label="Room name"
-                placeholder="Flat 4B - Baneshwor"
-                value={roomName}
-                onChange={(e) => setRoomName(e.target.value)}
-              />
-              <Button type="submit" disabled={submittingRoom}>
-                Create room
-              </Button>
-            </form>
-          </Card>
-
-          <Card>
-            <h3 className="text-base font-semibold text-slate-900">
-              Join a room
-            </h3>
-            <p className="mt-1 text-xs text-slate-500">
-              Ask your roommate for the 6-character room code.
-            </p>
-            <form onSubmit={handleJoinRoom} className="mt-4 flex flex-col gap-3">
-              <Input
-                id="roomCode"
-                name="roomCode"
-                label="Room code"
-                placeholder="RM4B27"
-                value={roomCode}
-                onChange={(e) => setRoomCode(e.target.value.toUpperCase())}
-              />
-              <Button type="submit" variant="outline" disabled={submittingRoom}>
-                Join room
-              </Button>
-            </form>
-          </Card>
-        </div>
-
-        <Card className="mt-6">
-          <div className="flex items-center justify-between">
-            <h3 className="text-base font-semibold text-slate-900">
-              Joined Rooms ({rooms.length})
-            </h3>
+      <div className="grid gap-6 xl:grid-cols-12">
+        <Card className="xl:col-span-7">
+          <div className="flex items-center justify-between border-b border-stone-100 pb-4">
+            <h2 className="text-base font-bold text-stone-900">
+              Recent Household Expenses
+            </h2>
+            <Button as={Link} to="/expenses/new" variant="outline" className="min-h-9 px-3 text-xs">
+              Add expense
+            </Button>
           </div>
 
-          {rooms.length === 0 ? (
-            <p className="mt-3 text-sm text-slate-500">
-              You have not joined any rooms yet. Create or join a room above to
-              get started.
+          {recentExpenses.length === 0 ? (
+            <p className="mt-4 text-sm text-stone-500">
+              No expenses logged yet. Create or join a room to start adding
+              bills.
             </p>
           ) : (
-            <div className="mt-4 divide-y divide-slate-100">
-              {rooms.map((room) => (
+            <div className="mt-4 divide-y divide-stone-100">
+              {recentExpenses.map((expense) => (
                 <div
-                  key={room.id}
-                  className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
+                  key={expense.id}
+                  className="flex items-center justify-between py-3 first:pt-0 last:pb-0"
                 >
                   <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="font-semibold text-slate-900">
-                        {room.room_name}
-                      </p>
-                      <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-xs font-semibold text-slate-700">
-                        {room.room_code}
-                      </span>
-                      <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-semibold text-brand-700">
-                        {formatRole(room.role)}
-                      </span>
-                    </div>
-                    <p className="mt-1 text-xs text-slate-500">
-                      {room.member_count}{" "}
-                      {room.member_count === 1 ? "roommate" : "roommates"} • Joined{" "}
-                      {formatDateTime(room.joined_on)}
+                    <p className="text-sm font-semibold text-stone-900">
+                      {expense.title}
+                    </p>
+                    <p className="text-xs text-stone-500">
+                      {expense.room_name} • Paid by {expense.paid_by_name} •{" "}
+                      {expense.expense_date}
                     </p>
                   </div>
-
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    onClick={() => handleViewMembers(room.id)}
-                  >
-                    {selectedRoom?.id === room.id
-                      ? "Hide members"
-                      : "View members"}
-                  </Button>
+                  <span className="text-sm font-bold text-stone-900">
+                    {formatCurrency(expense.amount)}
+                  </span>
                 </div>
               ))}
             </div>
           )}
-
-          {loadingMembers && (
-            <p className="mt-4 text-xs text-slate-500">
-              Loading room members...
-            </p>
-          )}
-
-          {selectedRoom && !loadingMembers && (
-            <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4">
-              <p className="text-sm font-semibold text-slate-900">
-                Members in {selectedRoom.room_name}
-              </p>
-              <ul className="mt-3 divide-y divide-slate-200">
-                {roomMembers.map((member) => (
-                  <li
-                    key={member.id}
-                    className="flex items-center justify-between py-2 text-sm first:pt-0 last:pb-0"
-                  >
-                    <div>
-                      <span className="font-medium text-slate-900">
-                        {member.full_name}
-                      </span>
-                      <span className="ml-2 text-xs text-slate-500">
-                        {member.email}
-                      </span>
-                    </div>
-                    <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-semibold text-brand-700 ring-1 ring-slate-200">
-                      {formatRole(member.role)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
         </Card>
-      </section>
-    </Container>
+
+        <Card className="xl:col-span-5">
+          <div className="flex items-center justify-between border-b border-stone-100 pb-4">
+            <h2 className="text-base font-bold text-stone-900">
+              Profile &amp; Workspace Shortcuts
+            </h2>
+            <Link
+              to="/profile"
+              className="text-xs font-semibold text-brand-700 hover:underline"
+            >
+              Edit profile
+            </Link>
+          </div>
+
+          <div className="mt-4 space-y-3">
+            <div className="rounded-lg border border-stone-200 bg-canvas p-3.5 text-xs text-stone-600">
+              <p className="font-semibold text-stone-900">
+                Profile Picture Status
+              </p>
+              <p className="mt-1">
+                {user?.profile_picture
+                  ? "Profile photo uploaded and visible to roommates."
+                  : user?.role === "admin"
+                    ? "Optional for Admin accounts. You can add one anytime from Profile."
+                    : "Mandatory photo missing — please upload in Profile."}
+              </p>
+            </div>
+
+            <div className="grid gap-2 sm:grid-cols-2">
+              <Button as={Link} to="/balances" variant="outline" className="w-full">
+                Live Balances
+              </Button>
+              <Button as={Link} to="/reports" variant="outline" className="w-full">
+                Monthly Reports
+              </Button>
+            </div>
+          </div>
+        </Card>
+      </div>
+    </div>
   );
 }

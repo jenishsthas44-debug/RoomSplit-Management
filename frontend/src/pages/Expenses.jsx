@@ -1,15 +1,19 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import Container from "../components/layout/Container";
-import Card from "../components/ui/Card";
-import Button from "../components/ui/Button";
 import Alert from "../components/ui/Alert";
 import Badge from "../components/ui/Badge";
+import Button from "../components/ui/Button";
+import Card from "../components/ui/Card";
 import ExpenseFilters from "../components/expenses/ExpenseFilters";
-import ExpenseTable from "../components/expenses/ExpenseTable";
 import ExpenseForm from "../components/expenses/ExpenseForm";
+import ExpenseTable from "../components/expenses/ExpenseTable";
 import { useAuth } from "../context/useAuth";
-import { apiRequest } from "../utils/api";
+import { resolveAssetUrl } from "../services/api";
+import {
+  deleteExpense,
+  getExpense,
+  listExpenses,
+} from "../services/expenseService";
 import { formatCurrency } from "../utils/formatters";
 
 export default function Expenses() {
@@ -28,14 +32,7 @@ export default function Expenses() {
   const [deletingId, setDeletingId] = useState(null);
 
   const loadExpenses = useCallback(async (activeFilters) => {
-    const params = new URLSearchParams();
-    if (activeFilters.roomId) params.set("roomId", activeFilters.roomId);
-    if (activeFilters.category) params.set("category", activeFilters.category);
-    if (activeFilters.search.trim()) {
-      params.set("search", activeFilters.search.trim());
-    }
-    const query = params.toString();
-    const data = await apiRequest(`/api/expenses${query ? `?${query}` : ""}`);
+    const data = await listExpenses(activeFilters);
     return Array.isArray(data.expenses) ? data.expenses : [];
   }, []);
 
@@ -72,7 +69,7 @@ export default function Expenses() {
     }
 
     try {
-      const data = await apiRequest(`/api/expenses/${expenseId}`);
+      const data = await getExpense(expenseId);
       setSelectedDetail(data);
     } catch (err) {
       setStatusMessage({ type: "error", text: err.message });
@@ -81,7 +78,7 @@ export default function Expenses() {
 
   async function handleStartEdit(expense) {
     try {
-      const data = await apiRequest(`/api/expenses/${expense.id}`);
+      const data = await getExpense(expense.id);
       setEditingData({ expense: data.expense, shares: data.shares || [] });
       setSelectedDetail(null);
       setStatusMessage(null);
@@ -94,7 +91,7 @@ export default function Expenses() {
     setDeletingId(expense.id);
     setStatusMessage(null);
     try {
-      await apiRequest(`/api/expenses/${expense.id}`, { method: "DELETE" });
+      await deleteExpense(expense.id);
       const rows = await loadExpenses(filters);
       setExpenses(rows);
       if (selectedDetail?.expense?.id === expense.id) {
@@ -124,30 +121,33 @@ export default function Expenses() {
     });
   }
 
-  const totalSpent = expenses.reduce((sum, item) => sum + Number(item.amount || 0), 0);
+  const totalSpent = expenses.reduce(
+    (sum, item) => sum + Number(item.amount || 0),
+    0,
+  );
   const adminRoomCount = rooms.filter((r) => r.role === "admin").length;
 
   return (
-    <Container className="py-10">
-      <div className="flex flex-col gap-4 border-b border-slate-200 pb-6 sm:flex-row sm:items-center sm:justify-between">
+    <div className="w-full space-y-6">
+      <div className="flex flex-col gap-4 border-b border-stone-200 pb-6 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <p className="text-xs font-semibold tracking-wider text-brand-700 uppercase">
-            Expense Management (CRUD &amp; RBAC)
+          <p className="text-xs font-semibold tracking-widest text-brand-700 uppercase">
+            Expense Ledger &amp; Receipts
           </p>
-          <h1 className="mt-1 text-2xl font-bold text-slate-900 sm:text-3xl">
+          <h1 className="mt-1 text-2xl font-bold text-stone-900 sm:text-3xl">
             Expense History
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            All roommates can add and view expenses. Only Room Admins can edit or
-            delete expenses.
+          <p className="mt-1 text-sm text-stone-600">
+            All roommates can add and view expenses with receipt attachments.
+            Room Admins can edit or delete entries.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <Badge variant={adminRoomCount > 0 ? "brand" : "neutral"}>
-            {adminRoomCount > 0
-              ? `Room Admin in ${adminRoomCount} ${adminRoomCount === 1 ? "room" : "rooms"}`
-              : "Member (View & Add)"}
+          <Badge variant={adminRoomCount > 0 || user?.role === "admin" ? "brand" : "neutral"}>
+            {adminRoomCount > 0 || user?.role === "admin"
+              ? "Admin permissions active"
+              : "Member (Create & View)"}
           </Badge>
           <Button as={Link} to="/expenses/new">
             Add expense
@@ -155,44 +155,44 @@ export default function Expenses() {
         </div>
       </div>
 
-      <div className="mt-6 grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2">
         <Card>
-          <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
+          <p className="text-xs font-semibold tracking-wide text-stone-500 uppercase">
             Filtered Total
           </p>
-          <p className="mt-2 text-2xl font-bold text-slate-900">
+          <p className="mt-2 text-2xl font-bold text-stone-900">
             {formatCurrency(totalSpent)}
           </p>
-          <p className="mt-1 text-xs text-slate-500">
-            Across {expenses.length} {expenses.length === 1 ? "expense" : "expenses"}
+          <p className="mt-1 text-xs text-stone-500">
+            Across {expenses.length}{" "}
+            {expenses.length === 1 ? "expense" : "expenses"}
           </p>
         </Card>
 
         <Card>
-          <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
-            Access Policy (RBAC)
+          <p className="text-xs font-semibold tracking-wide text-stone-500 uppercase">
+            Role-Based Access Control
           </p>
-          <p className="mt-2 text-sm font-semibold text-slate-900">
-            Roommates: Create &amp; Retrieve • Room Admin: Create, Retrieve, Update &amp; Delete
+          <p className="mt-2 text-sm font-semibold text-stone-900">
+            Members: Add &amp; Retrieve • Room Admins: Add, Retrieve, Update &amp;
+            Delete
           </p>
-          <p className="mt-1 text-xs text-slate-500">
-            Enforced by backend middleware (`requireRoomMember` &amp; `requireExpenseAdmin`)
+          <p className="mt-1 text-xs text-stone-500">
+            Receipt files (JPG, PNG, WebP, PDF) are uploaded to the backend.
           </p>
         </Card>
       </div>
 
-      <div className="mt-6">
-        <Alert type={statusMessage?.type}>{statusMessage?.text}</Alert>
-      </div>
+      <Alert type={statusMessage?.type}>{statusMessage?.text}</Alert>
 
       {editingData && (
-        <Card className="mt-6 border-brand-200">
+        <Card className="border-brand-500">
           <div className="mb-4 flex items-center justify-between">
             <div>
-              <h2 className="text-lg font-bold text-slate-900">
+              <h2 className="text-lg font-bold text-stone-900">
                 Edit Expense: {editingData.expense.title}
               </h2>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-stone-500">
                 Room Admin update — shares recalculate automatically.
               </p>
             </div>
@@ -209,69 +209,77 @@ export default function Expenses() {
         </Card>
       )}
 
-      <div className="mt-6">
-        <ExpenseFilters
-          rooms={rooms}
-          filters={filters}
-          onChange={handleFilterChange}
-          onReset={handleResetFilters}
-        />
-      </div>
+      <ExpenseFilters
+        rooms={rooms}
+        filters={filters}
+        onChange={handleFilterChange}
+        onReset={handleResetFilters}
+      />
 
-      <div className="mt-6">
-        {loading ? (
-          <Card>
-            <p className="text-sm text-slate-600">Loading expenses...</p>
-          </Card>
-        ) : rooms.length === 0 ? (
-          <Card>
-            <p className="text-sm text-slate-600">
-              Join or create a room on your{" "}
-              <Link
-                to="/dashboard"
-                className="font-semibold text-brand-700 hover:underline"
-              >
-                Dashboard
-              </Link>{" "}
-              first to start adding and managing household expenses.
-            </p>
-          </Card>
-        ) : (
-          <ExpenseTable
-            expenses={expenses}
-            currentUserRole={user?.role}
-            onViewDetails={handleViewDetails}
-            onEdit={handleStartEdit}
-            onDelete={handleDelete}
-            deletingId={deletingId}
-          />
-        )}
-      </div>
+      {loading ? (
+        <Card>
+          <p className="text-sm text-stone-600">Loading expenses...</p>
+        </Card>
+      ) : rooms.length === 0 ? (
+        <Card>
+          <p className="text-sm text-stone-600">
+            Join or create a room on{" "}
+            <Link
+              to="/rooms"
+              className="font-semibold text-brand-700 hover:underline"
+            >
+              Rooms &amp; Members
+            </Link>{" "}
+            first to start adding household expenses.
+          </p>
+        </Card>
+      ) : (
+        <ExpenseTable
+          expenses={expenses}
+          currentUserRole={user?.role}
+          onViewDetails={handleViewDetails}
+          onEdit={handleStartEdit}
+          onDelete={handleDelete}
+          deletingId={deletingId}
+        />
+      )}
 
       {selectedDetail && (
-        <Card className="mt-6">
-          <div className="flex flex-col gap-2 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
+        <Card>
+          <div className="flex flex-col gap-2 border-b border-stone-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h2 className="text-lg font-semibold text-slate-900">
+              <h2 className="text-lg font-semibold text-stone-900">
                 Split Breakdown — {selectedDetail.expense.title}
               </h2>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-stone-500">
                 Paid by {selectedDetail.expense.paid_by_name} on{" "}
                 {selectedDetail.expense.expense_date} •{" "}
                 {formatCurrency(selectedDetail.expense.amount)}
               </p>
             </div>
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => setSelectedDetail(null)}
-            >
-              Close
-            </Button>
+            <div className="flex items-center gap-3">
+              {selectedDetail.expense.receipt_url && (
+                <a
+                  href={resolveAssetUrl(selectedDetail.expense.receipt_url)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-xs font-semibold text-brand-700 underline"
+                >
+                  Open receipt file
+                </a>
+              )}
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => setSelectedDetail(null)}
+              >
+                Close
+              </Button>
+            </div>
           </div>
 
           {selectedDetail.expense.notes && (
-            <p className="mt-3 text-sm text-slate-600">
+            <p className="mt-3 text-sm text-stone-600">
               Note: {selectedDetail.expense.notes}
             </p>
           )}
@@ -280,13 +288,13 @@ export default function Expenses() {
             {(selectedDetail.shares || []).map((share) => (
               <div
                 key={share.id}
-                className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-4 py-3"
+                className="flex items-center justify-between rounded-xl border border-stone-200 bg-canvas px-4 py-3"
               >
                 <div>
-                  <p className="text-sm font-semibold text-slate-900">
+                  <p className="text-sm font-semibold text-stone-900">
                     {share.full_name}
                   </p>
-                  <p className="text-xs text-slate-500">{share.email}</p>
+                  <p className="text-xs text-stone-500">{share.email}</p>
                 </div>
                 <span className="text-sm font-bold text-brand-700">
                   {formatCurrency(share.share_amount)}
@@ -296,6 +304,6 @@ export default function Expenses() {
           </div>
         </Card>
       )}
-    </Container>
+    </div>
   );
 }

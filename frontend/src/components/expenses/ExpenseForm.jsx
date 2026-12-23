@@ -3,7 +3,9 @@ import Alert from "../ui/Alert";
 import Button from "../ui/Button";
 import Input from "../ui/Input";
 import Select from "../ui/Select";
-import { apiRequest } from "../../utils/api";
+import { resolveAssetUrl } from "../../services/api";
+import { createExpense, updateExpense } from "../../services/expenseService";
+import { getRoomDetails } from "../../services/roomService";
 import { EXPENSE_CATEGORIES } from "../../utils/constants";
 import { formatCurrency } from "../../utils/formatters";
 import { validateExpenseForm } from "../../utils/validators";
@@ -32,12 +34,15 @@ export default function ExpenseForm({
     title: initialExpense?.title || "",
     amount: initialExpense ? String(initialExpense.amount) : "",
     category: initialExpense?.category || "Electricity",
-    paidBy: initialExpense ? String(initialExpense.paid_by) : String(currentUserId || ""),
+    paidBy: initialExpense
+      ? String(initialExpense.paid_by)
+      : String(currentUserId || ""),
     expenseDate: initialExpense?.expense_date || getTodayIso(),
     splitType: initialExpense?.split_type || "equal",
     notes: initialExpense?.notes || "",
   });
 
+  const [attachmentFile, setAttachmentFile] = useState(null);
   const [members, setMembers] = useState([]);
   const [customShares, setCustomShares] = useState(() => {
     const initial = {};
@@ -54,7 +59,7 @@ export default function ExpenseForm({
     if (!form.roomId) return undefined;
     let active = true;
 
-    apiRequest(`/api/rooms/${form.roomId}`)
+    getRoomDetails(form.roomId)
       .then((data) => {
         if (!active) return;
         const loadedMembers = Array.isArray(data.members) ? data.members : [];
@@ -65,7 +70,10 @@ export default function ExpenseForm({
           );
           return validPayer
             ? prev
-            : { ...prev, paidBy: String(loadedMembers[0]?.id || currentUserId || "") };
+            : {
+                ...prev,
+                paidBy: String(loadedMembers[0]?.id || currentUserId || ""),
+              };
         });
       })
       .catch(() => {
@@ -108,36 +116,36 @@ export default function ExpenseForm({
       return;
     }
 
-    const payload = {
-      room_id: Number(form.roomId),
-      title: form.title.trim(),
-      amount: Number(Number(form.amount).toFixed(2)),
-      category: form.category,
-      paid_by: form.paidBy ? Number(form.paidBy) : undefined,
-      expense_date: form.expenseDate,
-      split_type: form.splitType,
-      notes: form.notes.trim(),
-    };
+    const body = new FormData();
+    body.append("room_id", String(Number(form.roomId)));
+    body.append("title", form.title.trim());
+    body.append("amount", String(Number(Number(form.amount).toFixed(2))));
+    body.append("category", form.category);
+    if (form.paidBy) {
+      body.append("paid_by", String(Number(form.paidBy)));
+    }
+    body.append("expense_date", form.expenseDate);
+    body.append("split_type", form.splitType);
+    body.append("notes", form.notes.trim());
 
     if (form.splitType === "custom") {
-      payload.shares = members.map((member) => ({
+      const shareList = members.map((member) => ({
         user_id: member.id,
         share_amount: Number(customShares[member.id] || 0),
       }));
+      body.append("shares", JSON.stringify(shareList));
+    }
+
+    if (attachmentFile) {
+      body.append("attachment", attachmentFile);
     }
 
     setSubmitting(true);
     setStatusMessage(null);
     try {
-      const endpoint = isEditing
-        ? `/api/expenses/${initialExpense.id}`
-        : "/api/expenses";
-      const method = isEditing ? "PUT" : "POST";
-
-      const data = await apiRequest(endpoint, {
-        method,
-        body: JSON.stringify(payload),
-      });
+      const data = isEditing
+        ? await updateExpense(initialExpense.id, body)
+        : await createExpense(body);
 
       if (onSaved) {
         onSaved(data);
@@ -148,6 +156,8 @@ export default function ExpenseForm({
       setSubmitting(false);
     }
   }
+
+  const existingReceiptUrl = resolveAssetUrl(initialExpense?.receipt_url);
 
   return (
     <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
@@ -175,14 +185,14 @@ export default function ExpenseForm({
           id="title"
           name="title"
           label="Title"
-          placeholder="Electricity bill - October"
+          placeholder="Electricity bill - Poush"
           value={form.title}
           onChange={handleChange}
           error={errors.title}
         />
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-3">
         <Input
           id="amount"
           name="amount"
@@ -210,6 +220,16 @@ export default function ExpenseForm({
             </option>
           ))}
         </Select>
+
+        <Input
+          id="expenseDate"
+          name="expenseDate"
+          type="date"
+          label="Date"
+          value={form.expenseDate}
+          onChange={handleChange}
+          error={errors.expenseDate}
+        />
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
@@ -232,18 +252,17 @@ export default function ExpenseForm({
         </Select>
 
         <Input
-          id="expenseDate"
-          name="expenseDate"
-          type="date"
-          label="Date"
-          value={form.expenseDate}
+          id="notes"
+          name="notes"
+          label="Notes (optional)"
+          placeholder="Meter reading or shop note"
+          value={form.notes}
           onChange={handleChange}
-          error={errors.expenseDate}
         />
       </div>
 
       <div>
-        <span className="text-sm font-medium text-slate-700">Split</span>
+        <span className="text-sm font-medium text-stone-700">Split method</span>
         <div className="mt-1.5 flex flex-wrap items-center gap-3">
           <Button
             type="button"
@@ -264,7 +283,7 @@ export default function ExpenseForm({
             Custom
           </Button>
           {form.splitType === "equal" && perPersonEqual > 0 && (
-            <span className="text-xs font-medium text-slate-600">
+            <span className="text-xs font-medium text-stone-600">
               = {formatCurrency(perPersonEqual)} each ({members.length}{" "}
               {members.length === 1 ? "roommate" : "roommates"})
             </span>
@@ -273,11 +292,11 @@ export default function ExpenseForm({
       </div>
 
       {form.splitType === "custom" && members.length > 0 && (
-        <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-          <p className="text-xs font-semibold text-slate-700 uppercase">
+        <div className="rounded-xl border border-stone-200 bg-canvas p-4">
+          <p className="text-xs font-semibold text-stone-700 uppercase">
             Custom roommate shares (NPR)
           </p>
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {members.map((member) => (
               <Input
                 key={member.id}
@@ -295,14 +314,38 @@ export default function ExpenseForm({
         </div>
       )}
 
-      <Input
-        id="notes"
-        name="notes"
-        label="Notes (optional)"
-        placeholder="Receipt note or billing period"
-        value={form.notes}
-        onChange={handleChange}
-      />
+      <div className="rounded-xl border border-stone-200 bg-canvas p-4">
+        <label
+          htmlFor="receiptAttachment"
+          className="block text-sm font-medium text-stone-800"
+        >
+          Bill receipt or photo (optional)
+        </label>
+        <input
+          id="receiptAttachment"
+          type="file"
+          accept="image/jpeg,image/png,image/webp,application/pdf"
+          onChange={(e) => setAttachmentFile(e.target.files?.[0] || null)}
+          className="mt-2 block w-full text-xs text-stone-600 file:mr-3 file:rounded-lg file:border file:border-stone-300 file:bg-white file:px-3 file:py-2 file:text-xs file:font-semibold file:text-stone-800 hover:file:bg-stone-100"
+        />
+        <p className="mt-1.5 text-xs text-stone-500">
+          Supports JPG, PNG, WebP, or PDF up to 5 MB.
+          {existingReceiptUrl && (
+            <>
+              {" "}
+              Current receipt:{" "}
+              <a
+                href={existingReceiptUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="font-semibold text-brand-700 underline"
+              >
+                View file
+              </a>
+            </>
+          )}
+        </p>
+      </div>
 
       <div className="mt-2 flex flex-wrap items-center gap-3">
         <Button type="submit" disabled={submitting}>

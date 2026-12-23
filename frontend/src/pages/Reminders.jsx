@@ -1,125 +1,238 @@
-import { useState } from "react";
-import Container from "../components/layout/Container";
-import Card from "../components/ui/Card";
+import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import Alert from "../components/ui/Alert";
+import Badge from "../components/ui/Badge";
 import Button from "../components/ui/Button";
+import Card from "../components/ui/Card";
 import Input from "../components/ui/Input";
 import Select from "../components/ui/Select";
-import Badge from "../components/ui/Badge";
-import Alert from "../components/ui/Alert";
 import { useAuth } from "../context/useAuth";
-import { SAMPLE_REMINDERS } from "../utils/constants";
+import {
+  createReminder,
+  deleteReminder,
+  listReminders,
+  updateReminder,
+} from "../services/reminderService";
+import { REMINDER_REPEATS } from "../utils/constants";
 import { formatCurrency } from "../utils/formatters";
 
-function getDueBadge(daysLeft) {
-  if (daysLeft <= 1) return { variant: "danger", label: "Due tomorrow" };
-  if (daysLeft <= 5) {
-    return { variant: "warning", label: `Due in ${daysLeft} days` };
-  }
-  return { variant: "success", label: `Due in ${daysLeft} days` };
+function getDueBadge(dueDate, isCompleted) {
+  if (isCompleted) return { variant: "success", label: "Completed" };
+  const diffDays = Math.ceil(
+    (new Date(`${dueDate}T00:00:00`).getTime() - Date.now()) /
+      (1000 * 60 * 60 * 24),
+  );
+  if (diffDays <= 1) return { variant: "danger", label: "Due soon" };
+  if (diffDays <= 5) return { variant: "warning", label: `Due in ${diffDays}d` };
+  return { variant: "brand", label: `Due in ${diffDays}d` };
 }
 
 export default function Reminders() {
   const { user, rooms } = useAuth();
-  const isAdmin =
-    user?.role === "admin" || rooms.some((room) => room.role === "admin");
+  const adminRooms = rooms.filter(
+    (room) => room.role === "admin" || user?.role === "admin",
+  );
+  const canCreateAny = adminRooms.length > 0;
 
-  const [reminders, setReminders] = useState(SAMPLE_REMINDERS);
+  const [reminders, setReminders] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [statusMessage, setStatusMessage] = useState(null);
+  const [editingId, setEditingId] = useState(null);
+
   const [form, setForm] = useState({
-    bill: "",
+    roomId: adminRooms[0] ? String(adminRooms[0].id) : "",
+    billName: "",
     amount: "",
-    repeats: "Monthly",
+    repeatType: REMINDER_REPEATS[2],
     dueDate: "",
   });
-  const [statusMessage, setStatusMessage] = useState(null);
 
-  function handleAddReminder(e) {
-    e.preventDefault();
-    if (!isAdmin) {
-      setStatusMessage({
-        type: "error",
-        text: "Only a Room Admin can create or remove bill reminders.",
+  const loadReminders = useCallback(async () => {
+    const data = await listReminders();
+    setReminders(Array.isArray(data.reminders) ? data.reminders : []);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    listReminders()
+      .then((data) => {
+        if (active) {
+          setReminders(Array.isArray(data.reminders) ? data.reminders : []);
+        }
+      })
+      .catch((err) => {
+        if (active) setStatusMessage({ type: "error", text: err.message });
+      })
+      .finally(() => {
+        if (active) setLoading(false);
       });
-      return;
-    }
+    return () => {
+      active = false;
+    };
+  }, []);
 
-    const numericAmount = Number(form.amount);
-    if (!form.bill.trim() || !form.dueDate || !Number.isFinite(numericAmount) || numericAmount <= 0) {
-      setStatusMessage({
-        type: "error",
-        text: "Enter bill name, positive amount, and due date.",
-      });
-      return;
-    }
-
-    const diffMs = new Date(form.dueDate).getTime() - Date.now();
-    const daysLeft = Math.max(1, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
-
-    setReminders((prev) => [
-      {
-        id: Date.now(),
-        bill: form.bill.trim(),
-        amount: numericAmount,
-        repeats: form.repeats,
-        dueDate: form.dueDate,
-        daysLeft,
-      },
-      ...prev,
-    ]);
-    setForm({ bill: "", amount: "", repeats: "Monthly", dueDate: "" });
-    setStatusMessage({
-      type: "success",
-      text: "Bill reminder added (UI prototype preview).",
+  function resetForm() {
+    setEditingId(null);
+    setForm({
+      roomId: adminRooms[0] ? String(adminRooms[0].id) : "",
+      billName: "",
+      amount: "",
+      repeatType: REMINDER_REPEATS[2],
+      dueDate: "",
     });
   }
 
-  function handleDeleteReminder(id) {
-    if (!isAdmin) return;
-    setReminders((prev) => prev.filter((item) => item.id !== id));
+  async function handleSubmit(e) {
+    e.preventDefault();
+    const numericAmount = Number(form.amount);
+    if (
+      (!editingId && !form.roomId) ||
+      form.billName.trim().length < 2 ||
+      !form.dueDate ||
+      !Number.isFinite(numericAmount) ||
+      numericAmount <= 0
+    ) {
+      setStatusMessage({
+        type: "error",
+        text: "Enter room, bill name, positive amount, and due date.",
+      });
+      return;
+    }
+
+    setStatusMessage(null);
+    try {
+      const payload = {
+        room_id: Number(form.roomId),
+        bill_name: form.billName.trim(),
+        amount: Number(numericAmount.toFixed(2)),
+        repeat_type: form.repeatType,
+        due_date: form.dueDate,
+      };
+
+      const data = editingId
+        ? await updateReminder(editingId, payload)
+        : await createReminder(payload);
+
+      await loadReminders();
+      resetForm();
+      setStatusMessage({ type: "success", text: data.message });
+    } catch (err) {
+      setStatusMessage({ type: "error", text: err.message });
+    }
+  }
+
+  function handleStartEdit(item) {
+    setEditingId(item.id);
+    setForm({
+      roomId: String(item.room_id),
+      billName: item.bill_name,
+      amount: String(item.amount),
+      repeatType: item.repeat_type,
+      dueDate: item.due_date,
+    });
+    setStatusMessage(null);
+  }
+
+  async function handleToggleComplete(item) {
+    try {
+      const data = await updateReminder(item.id, {
+        is_completed: !item.is_completed,
+      });
+      await loadReminders();
+      setStatusMessage({ type: "success", text: data.message });
+    } catch (err) {
+      setStatusMessage({ type: "error", text: err.message });
+    }
+  }
+
+  async function handleDelete(item) {
+    try {
+      const data = await deleteReminder(item.id);
+      await loadReminders();
+      if (editingId === item.id) resetForm();
+      setStatusMessage({ type: "success", text: data.message });
+    } catch (err) {
+      setStatusMessage({ type: "error", text: err.message });
+    }
   }
 
   return (
-    <Container className="py-10">
-      <div className="flex flex-col gap-3 border-b border-slate-200 pb-6 sm:flex-row sm:items-center sm:justify-between">
+    <div className="w-full space-y-6">
+      <div className="flex flex-col gap-3 border-b border-stone-200 pb-6 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <p className="text-xs font-semibold tracking-wider text-brand-700 uppercase">
-            Extra Feature
+          <p className="text-xs font-semibold tracking-widest text-brand-700 uppercase">
+            Admin Schedule CRUD
           </p>
-          <h1 className="mt-1 text-2xl font-bold text-slate-900 sm:text-3xl">
+          <h1 className="mt-1 text-2xl font-bold text-stone-900 sm:text-3xl">
             Bill Reminders
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Stay ahead of recurring rent, electricity, internet, and water bills.
+          <p className="mt-1 text-sm text-stone-600">
+            Roommates view upcoming due dates. Room Admins create, edit, mark
+            completed, or delete recurring reminders.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <Badge variant={isAdmin ? "brand" : "neutral"}>
-            {isAdmin ? "Room Admin (Can manage)" : "Member (Read only)"}
-          </Badge>
-          <Badge variant="neutral">Static / UI Prototype</Badge>
-        </div>
+        <Badge variant={canCreateAny ? "brand" : "neutral"}>
+          {canCreateAny ? "Room Admin (Full CRUD)" : "Member (Read only)"}
+        </Badge>
       </div>
 
-      <div className="mt-6">
-        <Alert type={statusMessage?.type}>{statusMessage?.text}</Alert>
-      </div>
+      <Alert type={statusMessage?.type}>{statusMessage?.text}</Alert>
 
-      {isAdmin ? (
-        <Card className="mt-6">
-          <h2 className="text-base font-semibold text-slate-900">
-            Add reminder
-          </h2>
+      {rooms.length === 0 ? (
+        <Card>
+          <p className="text-sm text-stone-600">
+            Create or join a room on{" "}
+            <Link
+              to="/rooms"
+              className="font-semibold text-brand-700 hover:underline"
+            >
+              Rooms &amp; Members
+            </Link>{" "}
+            to manage household reminders.
+          </p>
+        </Card>
+      ) : canCreateAny ? (
+        <Card>
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="text-base font-bold text-stone-900">
+              {editingId ? "Edit Bill Reminder" : "Add Bill Reminder"}
+            </h2>
+            {editingId && (
+              <Button type="button" variant="ghost" onClick={resetForm}>
+                Cancel edit
+              </Button>
+            )}
+          </div>
+
           <form
-            onSubmit={handleAddReminder}
-            className="mt-4 grid gap-3 sm:grid-cols-5 sm:items-end"
+            onSubmit={handleSubmit}
+            className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5 lg:items-end"
           >
+            <Select
+              id="remRoom"
+              label="Room"
+              value={form.roomId || String(adminRooms[0]?.id || "")}
+              disabled={Boolean(editingId)}
+              onChange={(e) => setForm((p) => ({ ...p, roomId: e.target.value }))}
+            >
+              {adminRooms.map((room) => (
+                <option key={room.id} value={room.id}>
+                  {room.room_name}
+                </option>
+              ))}
+            </Select>
+
             <Input
               id="billName"
-              label="Bill"
-              placeholder="Internet (WorldLink)"
-              value={form.bill}
-              onChange={(e) => setForm((p) => ({ ...p, bill: e.target.value }))}
+              label="Bill name"
+              placeholder="WorldLink Internet"
+              value={form.billName}
+              onChange={(e) =>
+                setForm((p) => ({ ...p, billName: e.target.value }))
+              }
             />
+
             <Input
               id="billAmount"
               type="number"
@@ -130,18 +243,22 @@ export default function Reminders() {
               value={form.amount}
               onChange={(e) => setForm((p) => ({ ...p, amount: e.target.value }))}
             />
+
             <Select
-              id="billRepeats"
+              id="billRepeat"
               label="Repeats"
-              value={form.repeats}
+              value={form.repeatType}
               onChange={(e) =>
-                setForm((p) => ({ ...p, repeats: e.target.value }))
+                setForm((p) => ({ ...p, repeatType: e.target.value }))
               }
             >
-              <option value="Monthly">Monthly</option>
-              <option value="Every 2 weeks">Every 2 weeks</option>
-              <option value="Weekly">Weekly</option>
+              {REMINDER_REPEATS.map((repeat) => (
+                <option key={repeat} value={repeat}>
+                  {repeat}
+                </option>
+              ))}
             </Select>
+
             <Input
               id="billDue"
               type="date"
@@ -151,64 +268,108 @@ export default function Reminders() {
                 setForm((p) => ({ ...p, dueDate: e.target.value }))
               }
             />
-            <Button type="submit">Add reminder</Button>
+
+            <div className="lg:col-span-5">
+              <Button type="submit">
+                {editingId ? "Update reminder" : "Create reminder"}
+              </Button>
+            </div>
           </form>
         </Card>
       ) : (
-        <Card className="mt-6">
-          <p className="text-sm text-slate-600">
-            RBAC notice: Create a room on your Dashboard to become a Room Admin
-            and manage recurring bill reminders.
+        <Card>
+          <p className="text-sm text-stone-600">
+            RBAC notice: Only Room Admins can add, edit, or delete bill
+            reminders.
           </p>
         </Card>
       )}
 
-      <div className="mt-6 overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <table className="w-full min-w-[640px] text-left text-sm">
-          <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold tracking-wide text-slate-500 uppercase">
-            <tr>
-              <th className="px-4 py-3">Bill</th>
-              <th className="px-4 py-3">Amount</th>
-              <th className="px-4 py-3">Repeats</th>
-              <th className="px-4 py-3">Due date</th>
-              <th className="px-4 py-3">Status</th>
-              {isAdmin && <th className="px-4 py-3 text-right">Action</th>}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {reminders.map((item) => {
-              const badge = getDueBadge(item.daysLeft);
-              return (
-                <tr key={item.id}>
-                  <td className="px-4 py-3.5 font-medium text-slate-900">
-                    {item.bill}
-                  </td>
-                  <td className="px-4 py-3.5 font-semibold text-slate-900">
-                    {formatCurrency(item.amount)}
-                  </td>
-                  <td className="px-4 py-3.5 text-slate-600">{item.repeats}</td>
-                  <td className="px-4 py-3.5 text-slate-600">{item.dueDate}</td>
-                  <td className="px-4 py-3.5">
-                    <Badge variant={badge.variant}>{badge.label}</Badge>
-                  </td>
-                  {isAdmin && (
-                    <td className="px-4 py-3.5 text-right">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        className="min-h-9 px-3 text-xs text-red-600 hover:bg-red-50"
-                        onClick={() => handleDeleteReminder(item.id)}
-                      >
-                        Remove
-                      </Button>
+      <div className="overflow-x-auto rounded-xl border border-stone-200 bg-white">
+        {loading ? (
+          <p className="p-6 text-sm text-stone-600">Loading reminders...</p>
+        ) : reminders.length === 0 ? (
+          <p className="p-6 text-sm text-stone-600">
+            No bill reminders scheduled yet.
+          </p>
+        ) : (
+          <table className="w-full min-w-[740px] text-left text-sm">
+            <thead className="border-b border-stone-200 bg-canvas text-xs font-semibold tracking-wide text-stone-500 uppercase">
+              <tr>
+                <th className="px-4 py-3">Bill</th>
+                <th className="px-4 py-3">Room</th>
+                <th className="px-4 py-3">Amount</th>
+                <th className="px-4 py-3">Repeats</th>
+                <th className="px-4 py-3">Due date</th>
+                <th className="px-4 py-3">Status</th>
+                <th className="px-4 py-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-stone-100">
+              {reminders.map((item) => {
+                const isAdmin =
+                  item.my_role === "admin" || user?.role === "admin";
+                const badge = getDueBadge(item.due_date, item.is_completed);
+
+                return (
+                  <tr key={item.id}>
+                    <td className="px-4 py-3.5 font-medium text-stone-900">
+                      {item.bill_name}
                     </td>
-                  )}
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+                    <td className="px-4 py-3.5 text-stone-600">
+                      {item.room_name}
+                    </td>
+                    <td className="px-4 py-3.5 font-semibold text-stone-900">
+                      {formatCurrency(item.amount)}
+                    </td>
+                    <td className="px-4 py-3.5 text-stone-600">
+                      {item.repeat_type}
+                    </td>
+                    <td className="px-4 py-3.5 text-stone-600">
+                      {item.due_date}
+                    </td>
+                    <td className="px-4 py-3.5">
+                      <Badge variant={badge.variant}>{badge.label}</Badge>
+                    </td>
+                    <td className="px-4 py-3.5 text-right">
+                      {isAdmin ? (
+                        <div className="flex items-center justify-end gap-2">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            className="min-h-9 px-2.5 text-xs"
+                            onClick={() => handleToggleComplete(item)}
+                          >
+                            {item.is_completed ? "Reopen" : "Mark done"}
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            className="min-h-9 px-2.5 text-xs"
+                            onClick={() => handleStartEdit(item)}
+                          >
+                            Edit
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            className="min-h-9 px-2.5 text-xs text-red-600 hover:bg-red-50"
+                            onClick={() => handleDelete(item)}
+                          >
+                            Delete
+                          </Button>
+                        </div>
+                      ) : (
+                        <Badge variant="neutral">Admin only</Badge>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
       </div>
-    </Container>
+    </div>
   );
 }

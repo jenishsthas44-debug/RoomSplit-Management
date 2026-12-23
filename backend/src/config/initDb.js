@@ -8,6 +8,8 @@ import {
   createExpensesTable,
   createExpenseSharesTable,
 } from "../models/expenseModel.js";
+import { createSettlementsTable } from "../models/settlementModel.js";
+import { createBillRemindersTable } from "../models/reminderModel.js";
 
 export async function initDb() {
   await ensureDatabase();
@@ -17,4 +19,6 @@ export async function initDb() {
   await createRoomMembersTable();
   await createExpensesTable();
   await createExpenseSharesTable();
+  await createSettlementsTable();
+  await createBillRemindersTable();
 }

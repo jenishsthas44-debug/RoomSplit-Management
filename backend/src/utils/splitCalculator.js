@@ -1,4 +1,4 @@
-import { AppError } from "./AppError.js";
+import { AppError } from "../utils/AppError.js";
 
 /**
  * Splits a monetary amount equally across members in cents so shares sum
@@ -70,4 +70,110 @@ export function validateCustomShares(totalAmount, rawShares, validMemberIds) {
   }
 
   return normalized;
+}
+
+/**
+ * Computes net balances and simplified debtor -> creditor transfers
+ * from room expenses, expense shares, and paid settlements.
+ */
+export function computeRoomBalances({
+  members = [],
+  expenses = [],
+  shares = [],
+  paidSettlements = [],
+}) {
+  const paidByMap = new Map();
+  const owedShareMap = new Map();
+  const settledOutMap = new Map();
+  const settledInMap = new Map();
+
+  for (const member of members) {
+    paidByMap.set(member.id, 0);
+    owedShareMap.set(member.id, 0);
+    settledOutMap.set(member.id, 0);
+    settledInMap.set(member.id, 0);
+  }
+
+  let totalSpent = 0;
+  for (const expense of expenses) {
+    const amt = Number(expense.amount || 0);
+    totalSpent += amt;
+    paidByMap.set(expense.paid_by, (paidByMap.get(expense.paid_by) || 0) + amt);
+  }
+
+  for (const share of shares) {
+    const amt = Number(share.share_amount || 0);
+    owedShareMap.set(share.user_id, (owedShareMap.get(share.user_id) || 0) + amt);
+  }
+
+  for (const settlement of paidSettlements) {
+    const amt = Number(settlement.amount || 0);
+    settledOutMap.set(
+      settlement.from_user,
+      (settledOutMap.get(settlement.from_user) || 0) + amt,
+    );
+    settledInMap.set(
+      settlement.to_user,
+      (settledInMap.get(settlement.to_user) || 0) + amt,
+    );
+  }
+
+  const memberBalances = members.map((member) => {
+    const paid = Number((paidByMap.get(member.id) || 0).toFixed(2));
+    const share = Number((owedShareMap.get(member.id) || 0).toFixed(2));
+    const settledPaid = Number((settledOutMap.get(member.id) || 0).toFixed(2));
+    const settledReceived = Number((settledInMap.get(member.id) || 0).toFixed(2));
+    const net = Number((paid - share + settledPaid - settledReceived).toFixed(2));
+
+    return {
+      user_id: member.id,
+      full_name: member.full_name,
+      email: member.email,
+      profile_picture: member.profile_picture ?? null,
+      role: member.role,
+      total_paid: paid,
+      total_share: share,
+      net_balance: net,
+    };
+  });
+
+  const debtors = memberBalances
+    .filter((m) => m.net_balance < -0.01)
+    .map((m) => ({ ...m, remaining: Math.round(Math.abs(m.net_balance) * 100) }))
+    .sort((a, b) => b.remaining - a.remaining);
+
+  const creditors = memberBalances
+    .filter((m) => m.net_balance > 0.01)
+    .map((m) => ({ ...m, remaining: Math.round(m.net_balance * 100) }))
+    .sort((a, b) => b.remaining - a.remaining);
+
+  const transfers = [];
+  let i = 0;
+  let j = 0;
+  while (i < debtors.length && j < creditors.length) {
+    const debtor = debtors[i];
+    const creditor = creditors[j];
+    const transferCents = Math.min(debtor.remaining, creditor.remaining);
+
+    if (transferCents > 0) {
+      transfers.push({
+        from_user: debtor.user_id,
+        from_name: debtor.full_name,
+        to_user: creditor.user_id,
+        to_name: creditor.full_name,
+        amount: Number((transferCents / 100).toFixed(2)),
+      });
+    }
+
+    debtor.remaining -= transferCents;
+    creditor.remaining -= transferCents;
+    if (debtor.remaining <= 0) i += 1;
+    if (creditor.remaining <= 0) j += 1;
+  }
+
+  return {
+    total_spent: Number(totalSpent.toFixed(2)),
+    member_balances: memberBalances,
+    transfers,
+  };
 }

@@ -1,6 +1,14 @@
 const API_BASE_URL = import.meta.env.VITE_API_URL || "";
 const TOKEN_STORAGE_KEY = "roomsplit_token";
 
+export function resolveAssetUrl(assetPath) {
+  if (!assetPath) return null;
+  if (/^https?:\/\//i.test(assetPath) || assetPath.startsWith("data:") || assetPath.startsWith("blob:")) {
+    return assetPath;
+  }
+  return `${API_BASE_URL}${assetPath}`;
+}
+
 export function getAuthToken() {
   try {
     return window.localStorage.getItem(TOKEN_STORAGE_KEY);
@@ -29,8 +37,9 @@ export function clearAuthToken() {
 
 export async function apiRequest(path, options = {}) {
   const token = getAuthToken();
+  const isFormData = options.body instanceof FormData;
   const headers = {
-    "Content-Type": "application/json",
+    ...(isFormData ? {} : { "Content-Type": "application/json" }),
     ...(options.headers || {}),
   };
 

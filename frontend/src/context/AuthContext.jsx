@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { AuthContext } from "./useAuth";
+import { clearAuthToken, setAuthToken } from "../services/api";
 import {
-  apiRequest,
-  clearAuthToken,
-  setAuthToken,
-} from "../utils/api";
+  getCurrentSession,
+  loginUser,
+  logoutUser,
+  registerUser,
+  updateProfile,
+} from "../services/authService";
 
 export default function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -13,7 +16,7 @@ export default function AuthProvider({ children }) {
 
   const refreshAuth = useCallback(async () => {
     try {
-      const data = await apiRequest("/api/auth/me");
+      const data = await getCurrentSession();
       setUser(data.user ?? null);
       setRooms(Array.isArray(data.rooms) ? data.rooms : []);
       return data;
@@ -27,7 +30,7 @@ export default function AuthProvider({ children }) {
 
   useEffect(() => {
     let active = true;
-    apiRequest("/api/auth/me")
+    getCurrentSession()
       .then((data) => {
         if (!active) return;
         setUser(data.user ?? null);
@@ -51,10 +54,7 @@ export default function AuthProvider({ children }) {
 
   const login = useCallback(
     async (credentials) => {
-      const data = await apiRequest("/api/auth/login", {
-        method: "POST",
-        body: JSON.stringify(credentials),
-      });
+      const data = await loginUser(credentials);
       if (data.token) {
         setAuthToken(data.token);
       }
@@ -65,16 +65,19 @@ export default function AuthProvider({ children }) {
     [refreshAuth],
   );
 
-  const register = useCallback(async (payload) => {
-    return apiRequest("/api/auth/register", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
+  const register = useCallback(async (formData) => {
+    return registerUser(formData);
+  }, []);
+
+  const saveProfile = useCallback(async (formData) => {
+    const data = await updateProfile(formData);
+    setUser(data.user ?? null);
+    return data;
   }, []);
 
   const logout = useCallback(async () => {
     try {
-      await apiRequest("/api/auth/logout", { method: "POST" });
+      await logoutUser();
     } finally {
       clearAuthToken();
       setUser(null);
@@ -91,6 +94,7 @@ export default function AuthProvider({ children }) {
         refreshAuth,
         login,
         register,
+        saveProfile,
         logout,
       }}
     >

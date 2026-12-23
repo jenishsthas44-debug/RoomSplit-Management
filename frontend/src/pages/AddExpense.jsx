@@ -1,5 +1,4 @@
 import { Link, useNavigate } from "react-router-dom";
-import Container from "../components/layout/Container";
 import Card from "../components/ui/Card";
 import Button from "../components/ui/Button";
 import ExpenseForm from "../components/expenses/ExpenseForm";
@@ -10,48 +9,47 @@ export default function AddExpense() {
   const navigate = useNavigate();
 
   return (
-    <Container className="py-10">
-      <div className="mx-auto max-w-2xl">
-        <div className="mb-6 flex items-center justify-between">
-          <div>
-            <p className="text-xs font-semibold tracking-wider text-brand-700 uppercase">
-              Expenses
-            </p>
-            <h1 className="mt-1 text-2xl font-bold text-slate-900 sm:text-3xl">
-              Add expense
-            </h1>
-            <p className="mt-1 text-sm text-slate-600">
-              Everyone in the selected room will see this expense straight away.
-            </p>
-          </div>
-          <Button as={Link} to="/expenses" variant="ghost">
-            Back to history
-          </Button>
+    <div className="mx-auto w-full max-w-4xl space-y-6">
+      <div className="flex flex-col gap-3 border-b border-stone-200 pb-6 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p className="text-xs font-semibold tracking-widest text-brand-700 uppercase">
+            New Ledger Entry
+          </p>
+          <h1 className="mt-1 text-2xl font-bold text-stone-900 sm:text-3xl">
+            Add expense
+          </h1>
+          <p className="mt-1 text-sm text-stone-600">
+            Log a shared bill, attach the receipt photo/PDF, and split it
+            across roommates.
+          </p>
         </div>
-
-        <Card>
-          {rooms.length === 0 ? (
-            <div className="flex flex-col gap-4 py-4">
-              <p className="text-sm text-slate-600">
-                You need to create or join a household room before recording an
-                expense.
-              </p>
-              <div>
-                <Button as={Link} to="/dashboard">
-                  Go to Dashboard to create or join a room
-                </Button>
-              </div>
-            </div>
-          ) : (
-            <ExpenseForm
-              rooms={rooms}
-              currentUserId={user?.id}
-              onSaved={() => navigate("/expenses")}
-              onCancel={() => navigate("/expenses")}
-            />
-          )}
-        </Card>
+        <Button as={Link} to="/expenses" variant="outline">
+          Back to history
+        </Button>
       </div>
-    </Container>
+
+      <Card>
+        {rooms.length === 0 ? (
+          <div className="flex flex-col gap-4 py-4">
+            <p className="text-sm text-stone-600">
+              You need to create or join a household room before recording an
+              expense.
+            </p>
+            <div>
+              <Button as={Link} to="/rooms">
+                Go to Rooms &amp; Members
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <ExpenseForm
+            rooms={rooms}
+            currentUserId={user?.id}
+            onSaved={() => navigate("/expenses")}
+            onCancel={() => navigate("/expenses")}
+          />
+        )}
+      </Card>
+    </div>
   );
 }

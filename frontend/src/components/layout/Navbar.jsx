@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Container from "./Container";
 import Button from "../ui/Button";
+import Avatar from "../ui/Avatar";
 import { useAuth } from "../../context/useAuth";
 
 const publicLinks = [
@@ -10,21 +11,10 @@ const publicLinks = [
   { label: "Terms", to: "/terms" },
 ];
 
-const appLinks = [
-  { label: "Dashboard", to: "/dashboard" },
-  { label: "Expenses", to: "/expenses" },
-  { label: "Balances", to: "/balances" },
-  { label: "Settlements", to: "/settlements" },
-  { label: "Reports", to: "/reports" },
-  { label: "Reminders", to: "/reminders" },
-];
-
 export default function Navbar() {
   const [open, setOpen] = useState(false);
   const { user, logout } = useAuth();
   const navigate = useNavigate();
-
-  const navLinks = user ? appLinks : publicLinks;
 
   async function handleLogout() {
     setOpen(false);
@@ -33,33 +23,54 @@ export default function Navbar() {
   }
 
   return (
-    <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
+    <header className="sticky top-0 z-20 border-b border-stone-200 bg-canvas/95 backdrop-blur">
       <Container className="flex h-16 items-center justify-between">
         <Link
-          to={user ? "/dashboard" : "/"}
-          className="text-xl font-bold tracking-tight text-brand-700"
+          to="/"
+          className="flex items-center gap-2.5 text-xl font-bold tracking-tight text-brand-700"
         >
-          RoomSplit
+          <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-brand-600 text-sm font-bold text-white">
+            RS
+          </span>
+          <span>RoomSplit</span>
         </Link>
 
-        <nav className="hidden items-center gap-6 md:flex">
-          {navLinks.map((item) => (
+        <nav className="hidden items-center gap-8 md:flex">
+          {publicLinks.map((item) => (
             <Link
               key={item.to}
               to={item.to}
-              className="text-sm font-medium text-slate-600 transition-colors hover:text-brand-700"
+              className="text-sm font-medium text-stone-700 transition-colors hover:text-brand-700"
             >
               {item.label}
             </Link>
           ))}
+          {user && (
+            <Link
+              to="/dashboard"
+              className="text-sm font-semibold text-brand-700 hover:underline"
+            >
+              Open Workspace
+            </Link>
+          )}
         </nav>
 
         <div className="hidden items-center gap-3 md:flex">
           {user ? (
             <>
-              <span className="text-sm font-medium text-slate-700">
-                {user.full_name}
-              </span>
+              <Link
+                to="/profile"
+                className="flex items-center gap-2 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5"
+              >
+                <Avatar
+                  src={user.profile_picture}
+                  name={user.full_name}
+                  size="sm"
+                />
+                <span className="text-sm font-medium text-stone-800">
+                  {user.full_name}
+                </span>
+              </Link>
               <Button type="button" variant="outline" onClick={handleLogout}>
                 Log out
               </Button>
@@ -70,7 +81,7 @@ export default function Navbar() {
                 Log in
               </Button>
               <Button as={Link} to="/register">
-                Create account
+                Get started
               </Button>
             </>
           )}
@@ -78,7 +89,7 @@ export default function Navbar() {
 
         <button
           type="button"
-          className="min-h-11 rounded-lg px-3 text-sm font-semibold text-slate-700 hover:bg-slate-100 md:hidden"
+          className="min-h-11 rounded-lg px-3 text-sm font-semibold text-stone-700 hover:bg-stone-100 md:hidden"
           onClick={() => setOpen(!open)}
           aria-expanded={open}
         >
@@ -87,14 +98,14 @@ export default function Navbar() {
       </Container>
 
       {open && (
-        <div className="border-t border-slate-200 bg-white md:hidden">
+        <div className="border-t border-stone-200 bg-white md:hidden">
           <Container className="flex flex-col gap-1 py-3">
-            {navLinks.map((item) => (
+            {publicLinks.map((item) => (
               <Link
                 key={item.to}
                 to={item.to}
                 onClick={() => setOpen(false)}
-                className="rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-100"
+                className="rounded-lg px-3 py-2.5 text-sm font-medium text-stone-700 hover:bg-stone-100"
               >
                 {item.label}
               </Link>
@@ -102,9 +113,13 @@ export default function Navbar() {
             <div className="mt-2 flex flex-col gap-2">
               {user ? (
                 <>
-                  <p className="px-3 py-1 text-xs font-medium text-slate-500">
-                    Signed in as {user.full_name}
-                  </p>
+                  <Button
+                    as={Link}
+                    to="/dashboard"
+                    onClick={() => setOpen(false)}
+                  >
+                    Open Workspace
+                  </Button>
                   <Button type="button" variant="outline" onClick={handleLogout}>
                     Log out
                   </Button>
@@ -124,7 +139,7 @@ export default function Navbar() {
                     to="/register"
                     onClick={() => setOpen(false)}
                   >
-                    Create account
+                    Get started
                   </Button>
                 </>
               )}

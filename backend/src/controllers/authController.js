@@ -1,14 +1,24 @@
 import bcrypt from "bcryptjs";
 import { AppError } from "../utils/AppError.js";
-import { validateRegister, validateLogin } from "../utils/validator.js";
+import {
+  normalizeAccountRole,
+  validateLogin,
+  validateProfileUpdate,
+  validateRegister,
+} from "../utils/validator.js";
 import {
   signToken,
   COOKIE_NAME,
   cookieOptions,
   clearCookieOptions,
 } from "../utils/token.js";
-import { createUser, findByEmail } from "../models/userModel.js";
+import {
+  createUser,
+  findByEmail,
+  updateUserProfile,
+} from "../models/userModel.js";
 import { getUserRooms } from "../models/roomModel.js";
+import { toPublicUploadPath } from "../middleware/uploadMiddleware.js";
 
 export function formatPublicUser(user) {
   return {
@@ -16,14 +26,32 @@ export function formatPublicUser(user) {
     full_name: user.full_name,
     email: user.email,
     role: user.role ?? "roommate",
+    profile_picture: user.profile_picture ?? null,
     created_at: user.created_at,
   };
+}
+
+export function validateProfilePictureRequirement(role, hasFileOrPicture) {
+  if (role !== "admin" && !hasFileOrPicture) {
+    return "Profile picture is mandatory for users";
+  }
+  return null;
 }
 
 export async function register(req, res) {
   const error = validateRegister(req.body);
   if (error) {
     throw new AppError(error, 400);
+  }
+
+  const role = normalizeAccountRole(req.body?.role);
+  const uploadedPicture = req.file
+    ? toPublicUploadPath("profiles", req.file.filename)
+    : null;
+
+  const pictureError = validateProfilePictureRequirement(role, Boolean(uploadedPicture));
+  if (pictureError) {
+    throw new AppError(pictureError, 400);
   }
 
   const rawName = req.body.full_name ?? req.body.fullName ?? req.body.name;
@@ -36,7 +64,13 @@ export async function register(req, res) {
   }
 
   const passwordHash = await bcrypt.hash(req.body.password, 10);
-  const user = await createUser(fullName, email, passwordHash);
+  const user = await createUser(
+    fullName,
+    email,
+    passwordHash,
+    role,
+    uploadedPicture,
+  );
 
   res.status(201).json({
     message: "Registered successfully",
@@ -81,5 +115,43 @@ export async function getMe(req, res) {
   res.json({
     user: formatPublicUser(req.user),
     rooms,
+  });
+}
+
+export async function updateProfile(req, res) {
+  const error = validateProfileUpdate(req.body);
+  if (error) {
+    throw new AppError(error, 400);
+  }
+
+  const rawName = req.body?.full_name ?? req.body?.fullName ?? req.user.full_name;
+  const fullName = rawName.trim();
+
+  const removePicture =
+    req.body?.remove_picture === "true" || req.body?.remove_picture === true;
+
+  let nextPicture = req.user.profile_picture ?? null;
+  if (req.file) {
+    nextPicture = toPublicUploadPath("profiles", req.file.filename);
+  } else if (removePicture) {
+    nextPicture = null;
+  }
+
+  const pictureError = validateProfilePictureRequirement(
+    req.user.role,
+    Boolean(nextPicture),
+  );
+  if (pictureError) {
+    throw new AppError(pictureError, 400);
+  }
+
+  const updated = await updateUserProfile(req.user.id, {
+    fullName,
+    profilePicture: nextPicture,
+  });
+
+  res.json({
+    message: "Profile updated successfully",
+    user: formatPublicUser(updated),
   });
 }

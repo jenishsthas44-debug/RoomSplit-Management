@@ -1,14 +1,20 @@
 import { AppError } from "../utils/AppError.js";
 import { generateRoomCode } from "../utils/roomCode.js";
+import { computeRoomBalances } from "../utils/splitCalculator.js";
 import { validateCreateRoom, validateJoinRoom } from "../utils/validator.js";
 import {
   addRoomMember,
   createRoomWithAdmin,
+  deleteRoomById,
   findMembership,
   findRoomByCode,
   findRoomById,
+  getRoomFinancialRows,
   getRoomMembers,
   getUserRooms,
+  removeRoomMember,
+  updateRoomMemberRole,
+  updateRoomName,
 } from "../models/roomModel.js";
 
 export async function createRoom(req, res) {
@@ -93,5 +99,95 @@ export async function getRoomDetails(req, res) {
       my_role: membership.role,
     },
     members,
+  });
+}
+
+export async function updateRoom(req, res) {
+  const error = validateCreateRoom(req.body);
+  if (error) {
+    throw new AppError(error, 400);
+  }
+
+  const rawRoomName = req.body.room_name ?? req.body.roomName;
+  const updated = await updateRoomName(req.room.id, rawRoomName.trim());
+
+  res.json({
+    message: "Room updated successfully",
+    room: {
+      ...updated,
+      my_role: req.membership.role,
+    },
+  });
+}
+
+export async function deleteRoom(req, res) {
+  await deleteRoomById(req.room.id);
+  res.json({ message: "Room deleted successfully" });
+}
+
+export async function updateMemberRole(req, res) {
+  const targetUserId = Number(req.params.memberId);
+  if (!Number.isInteger(targetUserId) || targetUserId <= 0) {
+    throw new AppError("Invalid member id", 400);
+  }
+
+  const role = typeof req.body?.role === "string" ? req.body.role.trim().toLowerCase() : "";
+  if (role !== "admin" && role !== "member") {
+    throw new AppError("Member role must be admin or member", 400);
+  }
+
+  const existing = await findMembership(req.room.id, targetUserId);
+  if (!existing) {
+    throw new AppError("Member not found in this room", 404);
+  }
+
+  if (targetUserId === req.room.created_by && role !== "admin") {
+    throw new AppError("Room creator must remain a Room Admin", 400);
+  }
+
+  const updated = await updateRoomMemberRole(req.room.id, targetUserId, role);
+  res.json({
+    message: "Member role updated successfully",
+    membership: updated,
+  });
+}
+
+export async function removeMember(req, res) {
+  const targetUserId = Number(req.params.memberId);
+  if (!Number.isInteger(targetUserId) || targetUserId <= 0) {
+    throw new AppError("Invalid member id", 400);
+  }
+
+  const isSelf = targetUserId === req.userId;
+  const isAdmin = req.membership?.role === "admin" || req.user?.role === "admin";
+  if (!isSelf && !isAdmin) {
+    throw new AppError("Only the Room Admin can remove another member", 403);
+  }
+
+  if (targetUserId === req.room.created_by) {
+    throw new AppError("Room creator cannot be removed; delete the room instead", 400);
+  }
+
+  const existing = await findMembership(req.room.id, targetUserId);
+  if (!existing) {
+    throw new AppError("Member not found in this room", 404);
+  }
+
+  await removeRoomMember(req.room.id, targetUserId);
+  res.json({
+    message: isSelf ? "Left room successfully" : "Member removed from room",
+  });
+}
+
+export async function getRoomBalances(req, res) {
+  const financialRows = await getRoomFinancialRows(req.room.id);
+  const summary = computeRoomBalances(financialRows);
+
+  res.json({
+    room: {
+      ...req.room,
+      my_role: req.membership.role,
+    },
+    ...summary,
   });
 }

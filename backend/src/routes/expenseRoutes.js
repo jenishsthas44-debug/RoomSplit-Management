@@ -12,15 +12,16 @@ import {
   requireExpenseAdmin,
   requireRoomMember,
 } from "../middleware/authMiddleware.js";
+import { uploadReceiptAttachment } from "../middleware/uploadMiddleware.js";
 
 const router = Router();
 
 router.use(protect);
 
 router.get("/", listExpenses);
-router.post("/", requireRoomMember, createExpense);
+router.post("/", uploadReceiptAttachment, requireRoomMember, createExpense);
 router.get("/:id", requireExpenseAccess, getExpense);
-router.put("/:id", requireExpenseAdmin, updateExpense);
+router.put("/:id", uploadReceiptAttachment, requireExpenseAdmin, updateExpense);
 router.delete("/:id", requireExpenseAdmin, deleteExpense);
 
 export default router;

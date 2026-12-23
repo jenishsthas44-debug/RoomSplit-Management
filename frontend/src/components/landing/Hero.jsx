@@ -1,103 +1,108 @@
 import { Link } from "react-router-dom";
 import Container from "../layout/Container";
 import Button from "../ui/Button";
+import heroFlatImg from "../../assets/images/hero-flat.jpg";
 
-const messyItems = [
-  '"Who paid the electricity bill?"',
-  '"You still owe me for groceries!"',
-  '"I lost the Wi-Fi receipt..."',
-  "Total? Nobody is sure.",
-];
-
-const clearItems = [
-  { label: "Rent", amount: "NPR 24,000" },
-  { label: "Groceries", amount: "NPR 2,350" },
-  { label: "Wi-Fi", amount: "NPR 1,500" },
+const ledgerRows = [
+  { item: "Monthly Rent (Flat 4B)", payer: "Unish", amount: "NPR 24,000", split: "Equal (4)" },
+  { item: "NEA Electricity Bill", payer: "Bikash", amount: "NPR 3,200", split: "Equal (4)" },
+  { item: "WorldLink Fiber Wi-Fi", payer: "Sita", amount: "NPR 1,500", split: "Equal (4)" },
+  { item: "Bhatbhateni Groceries", payer: "Mina", amount: "NPR 2,350", split: "Custom" },
 ];
 
 export default function Hero() {
   return (
-    <section
-      id="top"
-      className="border-b border-slate-200 bg-gradient-to-b from-brand-50 to-slate-50"
-    >
-      <Container className="py-14 sm:py-20">
-        <div className="mx-auto max-w-3xl text-center">
-          <span className="inline-block rounded-full bg-brand-100 px-3.5 py-1 text-xs font-semibold text-brand-700">
-            Roommate Expense Management Website
-          </span>
-          <h1 className="mt-4 text-4xl font-extrabold tracking-tight text-slate-900 sm:text-5xl">
-            Stop arguing over who paid what.
-          </h1>
-          <p className="mx-auto mt-4 max-w-2xl text-base text-slate-600 sm:text-lg">
-            RoomSplit gives housemates one shared ledger to log rent, groceries,
-            and utility bills, split costs automatically, and keep balances clear.
-          </p>
-          <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-center">
-            <Button as={Link} to="/register" className="sm:min-w-44">
-              Create an account
-            </Button>
-            <Button as="a" href="#features" variant="outline">
-              See features
-            </Button>
-          </div>
-        </div>
+    <section id="top" className="border-b border-stone-200 bg-canvas">
+      <Container className="py-10 sm:py-14 lg:py-20">
+        <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-12">
+          <div className="lg:col-span-6">
+            <p className="text-xs font-semibold tracking-widest text-brand-700 uppercase">
+              Shared Flat Expense Ledger
+            </p>
+            <h1 className="mt-3 text-4xl font-bold tracking-tight text-stone-900 sm:text-5xl xl:text-6xl xl:leading-[1.08]">
+              One shared book for rent, bills, and flatmates.
+            </h1>
+            <p className="mt-5 max-w-xl text-base leading-relaxed text-stone-600 sm:text-lg">
+              RoomSplit replaces messy group chats and notebook tallies with a
+              clear household ledger in NPR. Log bills with receipt photos,
+              split equally or custom, and settle via eSewa, Khalti, or Cash.
+            </p>
 
-        {/* Comparison card matching Figure 1 from the RoomSplit proposal */}
-        <div className="mx-auto mt-12 max-w-4xl rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
-          <div className="grid gap-6 md:grid-cols-2">
-            <div className="rounded-xl border border-rose-200 bg-rose-50/60 p-4">
-              <div className="rounded-lg bg-rose-500 px-4 py-3 text-center text-white">
-                <p className="text-sm font-bold">Messy &amp; Awkward</p>
-                <p className="text-xs text-rose-100">
-                  Forgotten bills, notebook sums, endless chats
-                </p>
-              </div>
-              <ul className="mt-4 space-y-2.5">
-                {messyItems.map((line) => (
-                  <li
-                    key={line}
-                    className="rounded-lg border border-rose-200 bg-white px-3.5 py-2.5 text-xs text-slate-600"
-                  >
-                    {line}
-                  </li>
-                ))}
-              </ul>
+            <div className="mt-8 flex flex-wrap items-center gap-3">
+              <Button as={Link} to="/register" className="px-6">
+                Create household account
+              </Button>
+              <Button as={Link} to="/login" variant="outline" className="px-6">
+                Sign in to your flat
+              </Button>
             </div>
 
-            <div className="rounded-xl border border-brand-200 bg-brand-50/50 p-4">
-              <div className="rounded-lg bg-brand-600 px-4 py-3 text-center text-white">
-                <p className="text-sm font-bold">Clear, Fair &amp; Automatic</p>
-                <p className="text-xs text-brand-100">
-                  Shared ledger, auto split, clear settle up
+            <div className="mt-10 grid grid-cols-3 gap-4 border-t border-stone-200 pt-6">
+              <div>
+                <p className="text-xs text-stone-500">Split Modes</p>
+                <p className="mt-1 text-base font-bold text-stone-900">
+                  Equal &amp; Custom
                 </p>
               </div>
-              <ul className="mt-4 space-y-2.5">
-                {clearItems.map((item) => (
-                  <li
-                    key={item.label}
-                    className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-xs"
-                  >
-                    <span className="font-medium text-slate-700">
-                      {item.label}
-                    </span>
-                    <span className="font-semibold text-slate-900">
-                      {item.amount}
-                    </span>
-                    <span className="font-semibold text-brand-700">
-                      Split &#10003;
-                    </span>
-                  </li>
-                ))}
-                <li className="rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-center text-xs font-semibold text-emerald-800">
-                  Bikash owes Unish NPR 1,450
-                </li>
-              </ul>
+              <div>
+                <p className="text-xs text-stone-500">Access Control</p>
+                <p className="mt-1 text-base font-bold text-stone-900">
+                  Admin &amp; Member
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-stone-500">Proof Uploads</p>
+                <p className="mt-1 text-base font-bold text-stone-900">
+                  Receipts &amp; Slips
+                </p>
+              </div>
             </div>
           </div>
-          <p className="mt-5 text-center text-sm font-bold italic text-slate-800">
-            Simple. Fair. Transparent.
-          </p>
+
+          <div className="lg:col-span-6">
+            <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
+              <img
+                src={heroFlatImg}
+                alt="Sunlit Kathmandu flat dining table with laptop ledger, milk tea, and groceries"
+                className="h-64 w-full object-cover sm:h-80 lg:h-96"
+              />
+
+              <div className="border-t border-stone-200 p-5 sm:p-6">
+                <div className="flex items-center justify-between border-b border-stone-100 pb-3">
+                  <div>
+                    <p className="text-sm font-bold text-stone-900">
+                      Flat 4B — Baneshwor
+                    </p>
+                    <p className="text-xs text-stone-500">
+                      Room Code: RM4B27 • 4 Roommates
+                    </p>
+                  </div>
+                  <span className="rounded-md bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-700">
+                    Active Ledger
+                  </span>
+                </div>
+
+                <div className="mt-3 divide-y divide-stone-100 text-xs sm:text-sm">
+                  {ledgerRows.map((row) => (
+                    <div
+                      key={row.item}
+                      className="flex items-center justify-between py-2.5"
+                    >
+                      <div>
+                        <p className="font-medium text-stone-900">{row.item}</p>
+                        <p className="text-xs text-stone-500">
+                          Paid by {row.payer} • {row.split}
+                        </p>
+                      </div>
+                      <span className="font-semibold text-stone-900">
+                        {row.amount}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </Container>
     </section>

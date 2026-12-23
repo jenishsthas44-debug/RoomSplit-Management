@@ -1,4 +1,5 @@
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const ALLOWED_IMAGE_TYPES = new Set(["image/jpeg", "image/jpg", "image/png", "image/webp"]);
 
 export function validateLogin({ email, password }) {
   const errors = {};
@@ -19,6 +20,8 @@ export function validateRegister({
   email,
   password,
   confirmPassword,
+  role,
+  profilePicture,
   termsAccepted,
 }) {
   const errors = {};
@@ -48,6 +51,16 @@ export function validateRegister({
     errors.confirmPassword = "Please confirm your password";
   } else if (confirmPassword !== password) {
     errors.confirmPassword = "Passwords do not match";
+  }
+
+  if (role !== "admin" && !profilePicture) {
+    errors.profilePicture = "Profile picture is mandatory for regular users";
+  } else if (profilePicture) {
+    if (!ALLOWED_IMAGE_TYPES.has(profilePicture.type)) {
+      errors.profilePicture = "Upload a JPG, PNG, or WebP image";
+    } else if (profilePicture.size > 5 * 1024 * 1024) {
+      errors.profilePicture = "Image must be 5 MB or smaller";
+    }
   }
 
   if (!termsAccepted) {
