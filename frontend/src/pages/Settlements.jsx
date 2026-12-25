@@ -253,13 +253,17 @@ export default function Settlements() {
               value={form.toUser}
               onChange={(e) => setForm((p) => ({ ...p, toUser: e.target.value }))}
             >
-              {members
-                .filter((m) => m.id !== user?.id)
-                .map((member) => (
-                  <option key={member.id} value={member.id}>
-                    {member.full_name}
-                  </option>
-                ))}
+              {members.filter((m) => m.id !== user?.id).length === 0 ? (
+                <option value="">No other roommates in this room yet</option>
+              ) : (
+                members
+                  .filter((m) => m.id !== user?.id)
+                  .map((member) => (
+                    <option key={member.id} value={member.id}>
+                      {member.full_name}
+                    </option>
+                  ))
+              )}
             </Select>
 
             <Input

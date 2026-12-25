@@ -82,11 +82,13 @@ export default function Reminders() {
     });
   }
 
+  const effectiveRoomId = form.roomId || String(adminRooms[0]?.id || "");
+
   async function handleSubmit(e) {
     e.preventDefault();
     const numericAmount = Number(form.amount);
     if (
-      (!editingId && !form.roomId) ||
+      (!editingId && !effectiveRoomId) ||
       form.billName.trim().length < 2 ||
       !form.dueDate ||
       !Number.isFinite(numericAmount) ||
@@ -102,7 +104,7 @@ export default function Reminders() {
     setStatusMessage(null);
     try {
       const payload = {
-        room_id: Number(form.roomId),
+        room_id: Number(effectiveRoomId),
         bill_name: form.billName.trim(),
         amount: Number(numericAmount.toFixed(2)),
         repeat_type: form.repeatType,

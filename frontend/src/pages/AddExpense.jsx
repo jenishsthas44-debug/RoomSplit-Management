@@ -9,7 +9,7 @@ export default function AddExpense() {
   const navigate = useNavigate();
 
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-6">
+    <div className="w-full space-y-6">
       <div className="flex flex-col gap-3 border-b border-stone-200 pb-6 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p className="text-xs font-semibold tracking-widest text-brand-700 uppercase">
