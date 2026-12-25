@@ -1,0 +1,766 @@
+{
+  "info": {
+    "name": "RoomSplit - Sprint 5 Complete API",
+    "description": "Complete Postman collection for Sprint 5 covering Auth (mandatory user profile picture, optional admin picture), Profile Update, Rooms CRUD & Balances, Expenses CRUD + Receipt Upload + RBAC, Settlements CRUD + Proof Upload, and Bill Reminders CRUD + RBAC.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8000" },
+    { "key": "adminToken", "value": "" },
+    { "key": "memberToken", "value": "" },
+    { "key": "adminId", "value": "" },
+    { "key": "memberId", "value": "" },
+    { "key": "roomCode", "value": "" },
+    { "key": "roomId", "value": "" },
+    { "key": "expenseId", "value": "" },
+    { "key": "settlementId", "value": "" },
+    { "key": "reminderId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. System",
+      "item": [
+        {
+          "name": "API Root",
+          "request": { "method": "GET", "url": "{{baseUrl}}/" },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Health Check",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/health" },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Health ok', () => pm.expect(pm.response.json().status).to.eql('ok'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "About API (Sprint 5)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/about" },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Sprint 5 version', () => pm.expect(pm.response.json().sprint).to.eql('Sprint 5'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Auth & Profile (Role + Picture Rules)",
+      "item": [
+        {
+          "name": "Register Admin WITHOUT Profile Picture (Optional -> 201)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/auth/register",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "full_name", "value": "Unish Gautam", "type": "text" },
+                { "key": "email", "value": "unish.admin@roomsplit.com", "type": "text" },
+                { "key": "password", "value": "Password123", "type": "text" },
+                { "key": "confirm_password", "value": "Password123", "type": "text" },
+                { "key": "role", "value": "admin", "type": "text" }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Admin registered without picture (201)', () => pm.response.to.have.status(201));",
+                  "const data = pm.response.json();",
+                  "pm.test('Role is admin', () => pm.expect(data.user.role).to.eql('admin'));",
+                  "pm.collectionVariables.set('adminId', String(data.user.id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Register User WITHOUT Profile Picture (Rejected -> 400)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/auth/register",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "full_name", "value": "Bikash Thapa", "type": "text" },
+                { "key": "email", "value": "bikash.user@roomsplit.com", "type": "text" },
+                { "key": "password", "value": "Password123", "type": "text" },
+                { "key": "confirm_password", "value": "Password123", "type": "text" },
+                { "key": "role", "value": "roommate", "type": "text" }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Missing mandatory user picture returns 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Error explains requirement', () => pm.expect(pm.response.json().message).to.include('Profile picture'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Register User WITH Profile Picture (Attach image -> 201)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/auth/register",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "full_name", "value": "Bikash Thapa", "type": "text" },
+                { "key": "email", "value": "bikash.user@roomsplit.com", "type": "text" },
+                { "key": "password", "value": "Password123", "type": "text" },
+                { "key": "confirm_password", "value": "Password123", "type": "text" },
+                { "key": "role", "value": "roommate", "type": "text" },
+                { "key": "profile_picture", "type": "file", "src": "" }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('User registered with picture (201)', () => pm.response.to.have.status(201));",
+                  "const data = pm.response.json();",
+                  "pm.test('Picture path saved', () => pm.expect(data.user.profile_picture).to.include('/uploads/profiles/'));",
+                  "pm.collectionVariables.set('memberId', String(data.user.id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login Admin",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"unish.admin@roomsplit.com\",\n  \"password\": \"Password123\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Login 200', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json();",
+                  "pm.collectionVariables.set('adminToken', data.token);",
+                  "pm.collectionVariables.set('adminId', String(data.user.id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login User",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"bikash.user@roomsplit.com\",\n  \"password\": \"Password123\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Login 200', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json();",
+                  "pm.collectionVariables.set('memberToken', data.token);",
+                  "pm.collectionVariables.set('memberId', String(data.user.id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Current User (/me)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{baseUrl}}/api/auth/me"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Returns user and rooms', () => pm.expect(pm.response.json()).to.have.keys('user', 'rooms'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update Profile (Optional file upload)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{baseUrl}}/api/auth/profile",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "full_name", "value": "Unish Gautam (Admin)", "type": "text" },
+                { "key": "profile_picture", "type": "file", "src": "" }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Profile updated (200)', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Rooms CRUD & Live Balances",
+      "item": [
+        {
+          "name": "Create Room (Admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/rooms",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"room_name\": \"Flat 4B - Baneshwor\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Created 201', () => pm.response.to.have.status(201));",
+                  "const data = pm.response.json();",
+                  "pm.collectionVariables.set('roomId', String(data.room.id));",
+                  "pm.collectionVariables.set('roomCode', data.room.room_code);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Join Room (User)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{memberToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/rooms/join",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"room_code\": \"{{roomCode}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Joined 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get My Rooms",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{baseUrl}}/api/rooms/my"
+          }
+        },
+        {
+          "name": "Get Room Details & Members",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{baseUrl}}/api/rooms/{{roomId}}"
+          }
+        },
+        {
+          "name": "Update Room Name (Admin Only)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/rooms/{{roomId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"room_name\": \"Flat 4B - New Baneshwor\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Updated 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Room Live Balances",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{baseUrl}}/api/rooms/{{roomId}}/balances"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Balances 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update Member Role (Admin Only)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/rooms/{{roomId}}/members/{{memberId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"admin\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Member promoted 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Revert Member Role to Member (Admin Only)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/rooms/{{roomId}}/members/{{memberId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"member\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Member reverted 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. Expenses CRUD + Attachment + RBAC",
+      "item": [
+        {
+          "name": "Create Expense with Optional Receipt (Member/Admin)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{baseUrl}}/api/expenses",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "room_id", "value": "{{roomId}}", "type": "text" },
+                { "key": "title", "value": "Electricity bill - Poush", "type": "text" },
+                { "key": "category", "value": "Electricity", "type": "text" },
+                { "key": "amount", "value": "3200", "type": "text" },
+                { "key": "split_type", "value": "equal", "type": "text" },
+                { "key": "expense_date", "value": "2026-12-20", "type": "text" },
+                { "key": "notes", "value": "NEA meter reading", "type": "text" },
+                { "key": "attachment", "type": "file", "src": "" }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Expense created 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('expenseId', String(pm.response.json().expense.id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List Expenses",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{memberToken}}" }],
+            "url": "{{baseUrl}}/api/expenses?roomId={{roomId}}"
+          }
+        },
+        {
+          "name": "Get Expense Details + Shares",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{memberToken}}" }],
+            "url": "{{baseUrl}}/api/expenses/{{expenseId}}"
+          }
+        },
+        {
+          "name": "RBAC Check: Member Cannot Update Expense (Expect 403)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{memberToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/expenses/{{expenseId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Unauthorized Edit\",\n  \"category\": \"Electricity\",\n  \"amount\": 1000,\n  \"split_type\": \"equal\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('RBAC blocks member with 403', () => pm.response.to.have.status(403));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update Expense (Admin Only -> 200)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/expenses/{{expenseId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Electricity bill - Poush (Updated)\",\n  \"category\": \"Electricity\",\n  \"amount\": 3400,\n  \"split_type\": \"equal\",\n  \"expense_date\": \"2026-12-20\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Admin updates expense 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "5. Settlements CRUD + Proof Upload",
+      "item": [
+        {
+          "name": "Create Settlement (User -> Admin)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{memberToken}}" }],
+            "url": "{{baseUrl}}/api/settlements",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "room_id", "value": "{{roomId}}", "type": "text" },
+                { "key": "to_user", "value": "{{adminId}}", "type": "text" },
+                { "key": "amount", "value": "1700", "type": "text" },
+                { "key": "payment_method", "value": "eSewa", "type": "text" },
+                { "key": "status", "value": "Pending", "type": "text" },
+                { "key": "settled_on", "value": "2026-12-22", "type": "text" },
+                { "key": "attachment", "type": "file", "src": "" }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Settlement created 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('settlementId', String(pm.response.json().settlement.id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List Settlements",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{memberToken}}" }],
+            "url": "{{baseUrl}}/api/settlements?roomId={{roomId}}"
+          }
+        },
+        {
+          "name": "Get Settlement Details",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{memberToken}}" }],
+            "url": "{{baseUrl}}/api/settlements/{{settlementId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Settlement details 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update Settlement Status to Paid",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/settlements/{{settlementId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"Paid\",\n  \"payment_method\": \"eSewa\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Settlement updated 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete Settlement",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{memberToken}}" }],
+            "url": "{{baseUrl}}/api/settlements/{{settlementId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Settlement deleted 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "6. Bill Reminders CRUD + RBAC",
+      "item": [
+        {
+          "name": "RBAC Check: Member Cannot Create Reminder (Expect 403)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{memberToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/reminders",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"room_id\": \"{{roomId}}\",\n  \"bill_name\": \"Internet\",\n  \"amount\": 1500,\n  \"repeat_type\": \"Monthly\",\n  \"due_date\": \"2027-01-05\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('RBAC blocks member with 403', () => pm.response.to.have.status(403));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Reminder (Admin Only -> 201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/reminders",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"room_id\": \"{{roomId}}\",\n  \"bill_name\": \"WorldLink Internet\",\n  \"amount\": 1500,\n  \"repeat_type\": \"Monthly\",\n  \"due_date\": \"2027-01-05\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Reminder created 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('reminderId', String(pm.response.json().reminder.id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List Reminders",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{memberToken}}" }],
+            "url": "{{baseUrl}}/api/reminders?roomId={{roomId}}"
+          }
+        },
+        {
+          "name": "Get Reminder Details",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{memberToken}}" }],
+            "url": "{{baseUrl}}/api/reminders/{{reminderId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Reminder details 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update Reminder (Admin Only -> 200)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/reminders/{{reminderId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bill_name\": \"WorldLink Fiber 200Mbps\",\n  \"amount\": 1650,\n  \"repeat_type\": \"Monthly\",\n  \"due_date\": \"2027-01-05\",\n  \"is_completed\": true\n}"
+            }
+          }
+        },
+        {
+          "name": "Delete Reminder (Admin Only -> 200)",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{baseUrl}}/api/reminders/{{reminderId}}"
+          }
+        },
+        {
+          "name": "Delete Expense (Admin Cleanup -> 200)",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{baseUrl}}/api/expenses/{{expenseId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Expense deleted 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Remove Room Member (Admin Cleanup -> 200)",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{baseUrl}}/api/rooms/{{roomId}}/members/{{memberId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Member removed 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete Room (Admin Cleanup -> 200)",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{baseUrl}}/api/rooms/{{roomId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Room deleted 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Logout",
+          "request": { "method": "POST", "url": "{{baseUrl}}/api/auth/logout" }
+        }
+      ]
+    }
+  ]
+}
